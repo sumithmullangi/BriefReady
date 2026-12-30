@@ -54,3 +54,11 @@ Approved replies add supported delivery tasks, client responsibilities and accep
 ## Step 11 interface
 
 Codex designed and implemented the responsive input form, source example, keyboard-accessible help dialog, review navigation and mobile blocker list. The interface uses local system fonts and inline SVG icons. The desktop and phone workflow tests use simulated responses and include help, sample loading, clearing and mobile disclosure controls.
+
+## Optional Supabase authentication
+
+Codex added account controls using @supabase/supabase-js 2.121.0. Guest analysis requires no account. Configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local with the hosted project URL and sb_publishable_ key only. Never use a secret or service role key. Restart the dev server after configuration. Allow http://127.0.0.1:3120/ as a local redirect URL in Supabase Auth. For production configure the exact deployed URL and rebuild. Use the same browser to open confirmation and password reset links for PKCE.
+
+Google login is opt-in. Configure the Google provider in Supabase and its callback in Google Cloud before setting NEXT_PUBLIC_GOOGLE_AUTH=true. This client session is for account controls only. It must not be used for server authorization. Project content is not saved to Supabase. The SDK persists the login session in this browser.
+
+tests/account.cjs uses headless Edge against an isolated test build on port 3192 configured with https://briefreadytest.supabase.co and sb_publishable_mock. It intercepts fictional auth calls in Playwright. Do not point it at a live project. Simulated sign-up, reset request, password sign-in, profile and logout passed. Live project setup, email links and Google login still need verification.

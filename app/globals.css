@@ -140,3 +140,9 @@ html { scroll-padding-top:90px; }
   .conflict-grid>div { padding:10px; }
   .conflict-grid button { padding:5px 8px; font-size:13px; }
 }
+@media(max-width:440px) {
+  .mast { flex-wrap:wrap; gap:5px; }
+  .mast .help { font-size:12px; }
+  .mast .help svg { display:none; }
+  .mast .example-btn { font-size:12px; }
+}

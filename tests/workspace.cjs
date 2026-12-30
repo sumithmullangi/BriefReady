@@ -13,6 +13,12 @@ const assert=require("node:assert/strict");
  await page.goto("http://127.0.0.1:3120/");
  await page.waitForLoadState("networkidle");
  if(process.env.BRIEF_PREVIEW) await page.screenshot({path:process.env.BRIEF_PREVIEW+"/input-"+width+".png",fullPage:true});
+ await page.getByRole("button",{name:"Sign in",exact:true}).click();
+ const account=page.getByRole("dialog",{name:"Sign in"});
+ if(await account.getByText(/awaiting project setup/).count()) {
+   assert.equal(await account.locator("input").count(),0);
+ }
+ await account.getByText("Continue as guest").click();
  await page.getByRole("button",{name:"How it works"}).click();
  await page.getByRole("dialog").waitFor();
  await page.keyboard.press("Escape");
