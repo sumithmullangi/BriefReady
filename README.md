@@ -1,0 +1,40 @@
+# BriefReady
+
+Solo hackathon project. Step 3 sends fictional examples to Gemini 3.1 Flash-Lite via a Next.js POST route. Use only a free-tier project. Set GEMINI_API_KEY in .env.local before starting the server. No application database or request logging. Google may process and retain free-tier content.
+
+Run with Node.js 24 and npm. Use npm ci, then npm run dev. Verify with npm run check and npm run build.
+
+## Decisions and disclosures
+
+Next.js App Router replaces the solo proposal's Vite setup to keep React and the server-side Gemini route in one deployment. Tailwind CSS handles layout. React state holds the request while the page is open. The example is fictional.
+
+OpenAI ChatGPT/Codex assisted with planning, wrote the initial UI and configuration, and ran local checks. The longer planning document credits Claude for proposal assistance. No previous product source or starter template was imported. Next.js generated the initial TypeScript configuration. Strict checking was enabled afterwards. See package.json and package-lock.json for dependencies and versions.
+
+Codex also wrote the Gemini REST integration, draft UI and tests. Zod 4 generates the JSON schema and checks the response. Codex added exact quote checks and tests. Run node tests/verify.mjs. The server checks original offsets before confirming candidates. Basic uncertainty checks are conservative and do not prove semantic correctness. The five-second cooldown is per server process and is not a distributed rate limit. Run node tests/analyse.mjs for offline tests. A live test with the fictional pottery sample returned HTTP 200 and seven unverified items. Deployment remains pending.
+
+
+
+
+## Step 4 review workspace
+
+Codex wrote the review UI and browser tests. Select a quote to highlight its exact range in the immutable request. Missing or repeated phrases have no unique highlight. Changing a statement marks it as You added and keeps the quote only as original context. Restore original removes the local edit. Returning to the input discards the review. Refreshing loses all changes.
+
+Run node tests/verify.mjs and node tests/analyse.mjs for offline checks. The optional tests/workspace.cjs script uses Playwright and Edge with a simulated API response at widths 1100 and 375. It expects npm run dev -- --hostname 127.0.0.1 --port 3120 and Playwright available to Node. Testing used the bundled Playwright installation outside the app dependencies. No live AI call is made by these tests.
+
+## Step 5 readiness
+
+Codex added app/rules.ts and tests/rules.mjs. Run node tests/rules.mjs. The browser applies a general checklist and extra web and store checks to the original request and verified response. No additional model call is needed. Missing scope decisions, suspected conflicts and rejected quotes block quoting. Other unresolved items are listed as exclusions. With neither, the screen reports Ready to start. Personal edits cannot clear blockers.
+
+These are English pattern checks for selected deadline, budget, page count and feature phrases. Different milestones or prices can trigger a false conflict. Unrecognised wording and omitted extractions can produce false gaps or miss decisions. Review the source before relying on a status.
+
+## Step 6 outputs
+
+Codex added app/outputs.ts, updated the workspace and corrected duplicate missing deadlines when launch dates conflict. Questions use fixed wording for common topics, put competing statements first and limit the initial message to eight questions. Follow-ups are separate. The brief and checklist share review edits. The checklist starts from verified deliverables, features and responsibilities. Edits keep their personal label and reset completion for that row. The copy buttons use the browser clipboard with a manual selection fallback. Nothing is sent automatically.
+
+Run node tests/outputs.mjs. The workspace tests use a simulated clipboard to test copied text and permission denial without modifying the system clipboard.
+
+## Step 7 local fallback
+
+Codex added app/local-review.ts, input controls, the limited-mode notice and tests. Use rules only runs in the loaded browser tab without calling the analysis API. Analyse request tries Gemini first and falls back locally on quota, timeout, unavailable service or unusable output. A failed AI request may already have reached Google. Both paths use the same verifier, assessment and editable outputs. Basic English patterns cover common web requests, dates and amounts. They can miss details. Loading the site still requires access to its server.
+
+Run node tests/local-review.mjs. The browser tests also simulate rate limiting and lost connectivity, check zero analysis calls for manual local mode and check marked task copying with a simulated clipboard and manual copy fallback.

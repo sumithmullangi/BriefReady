@@ -1,0 +1,232 @@
+"use client";
+
+import { questions, outputs } from "./outputs";
+import { assess } from "./rules";
+import { useMemo, useEffect, useRef, useState } from "react";
+import type { Review } from "./verify";
+
+type Props = { source: string; review: Review; notice: string; back: () => void };
+const symbols: Record<string,string> = {
+  Confirmed: "✓", Unclear: "?", Missing: "…", Excluded: "−", "You added": "✎",
+};
+
+export default function Workspace({ source, review, notice, back }: Props) {
+  const [selected, select] = useState<number | null>(null);
+  const [edits, setEdits] = useState<Record<number,string>>({});
+  const [editing, edit] = useState<number | null>(null);
+  const [value, setValue] = useState("");
+  const [filter, filterBy] = useState("All");
+  const [jump, setJump] = useState<"source" | "card" | null>(null);
+  const mark = useRef<HTMLElement>(null);
+  const assessment = useMemo(() => assess(source,review),[source,review]);
+  const [tab, setTab] = useState("Review");
+  const [message, setMessage] = useState<string|null>(null);
+  const [checked, setChecked] = useState<number[]>([]);
+  const [copied, setCopied] = useState("");
+  const [fallback, setFallback] = useState("");
+  const client = questions(assessment);
+  const docs = outputs(assessment, edits, checked);
+  const copyText = tab==="Questions" ? message ?? client.message :
+    tab==="Brief" ? docs.brief : docs.tasks.length ? docs.checklist : "";
+  function resetCopy() { setCopied(""); setFallback(""); }
+  async function copy() {
+    resetCopy();
+    try {
+      await navigator.clipboard.writeText(copyText);
+      setCopied("Copied to clipboard");
+    } catch {
+      setFallback(copyText);
+    }
+  }
+  function switchTab(name:string) {
+    setTab(name);
+    resetCopy();
+    filterBy("All");
+    select(null);
+  }
+  const items = assessment.items.map((item, id) => ({
+    ...item, id, statement: edits[id] ?? item.statement,
+    status: edits[id] ? "You added" : item.status,
+  }));
+  const active = selected === null ? null : items[selected];
+  const visible = items.filter(item => filter === "All" || item.status === filter);
+  const actions = "text-sm font-semibold text-teal-800 hover:underline disabled:opacity-40";
+  useEffect(() => { window.scrollTo(0,0); }, []);
+  useEffect(() => {
+    if (!jump) return;
+    const node = jump === "source" ? mark.current : document.getElementById("point-" + selected);
+    node?.focus({preventScroll:true});
+    node?.scrollIntoView({block:"nearest"});
+    setJump(null);
+  }, [jump, selected]);
+
+  function save(id: number, text: string) {
+    const updated = {...edits};
+    if (text === assessment.items[id].statement) delete updated[id];
+    else updated[id] = text;
+    resetCopy(); setChecked(previous=>previous.filter(n=>n!==id));
+    setEdits(updated);
+    edit(null);
+    filterBy("All");
+    select(id);
+    if (tab==="Review") setJump("card");
+  }
+  function leave() {
+    if ((editing !== null || message !== null || checked.length || Object.keys(edits).length) &&
+        !window.confirm("Return to the original request and discard your review edits?")) return;
+    back();
+    window.scrollTo(0,0);
+  }
+  return <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-8">
+    <header className="flex items-center justify-between border-b border-teal-900/15 py-5">
+      <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
+        <span aria-hidden="true" className="rounded-lg bg-teal-800 px-2.5 py-1 text-white">✓</span>BriefReady
+      </div>
+      <button onClick={leave} className={actions}>← Back to input</button>
+    </header>
+    <h1 className="mt-8 text-3xl font-semibold tracking-tight sm:text-4xl">Request review</h1>
+    {notice && <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+      <strong className="block text-base">Rules-only review</strong>
+      {notice} Basic English patterns can miss requirements. Check the original before copying.
+    </div>}
+    <p className="mt-2 text-slate-600">Select a quote to find it in the request. Check the meaning before you use it.</p>
+    <section aria-label="Readiness" className="panel mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">{assessment.status}</h2>
+        <span className="text-sm font-semibold">{assessment.blockers.length} open blockers</span>
+      </div>
+      <p className="mt-1 text-sm text-slate-600">Based on the original request. Personal edits do not resolve client decisions.</p>
+      {assessment.conflicts.map(conflict => <div key={conflict.title} className="mt-4 rounded-xl bg-orange-50 p-4 text-orange-950">
+        <h3 className="font-semibold">Possible conflict · {conflict.title}</h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {conflict.evidence.map(span => <button key={span.start} disabled={editing !== null}
+            className="rounded-lg border border-orange-300 bg-white px-3 py-2 text-left text-sm wrap-anywhere"
+            onClick={()=>{
+              switchTab("Review");
+              select(items.findIndex(i=>i.start===span.start && i.end===span.end));
+              setJump("source");
+            }}>“{span.quote}” ↗</button>)}
+        </div>
+      </div>)}
+      {assessment.blockers.length>0 && <ul className="mt-4 grid list-inside list-disc gap-1 text-sm text-slate-800 marker:text-orange-700 sm:grid-cols-2">
+        {assessment.blockers.map(label=><li className="wrap-anywhere" key={label}>{label}</li>)}
+      </ul>}
+      {assessment.exclusions.length>0 && <p className="mt-4 wrap-anywhere border-t border-slate-200 pt-3 text-sm">
+        <strong>Leave out of the quote until clarified</strong> · {assessment.exclusions.join(" · ")}
+      </p>}
+    </section>
+    <nav className="my-5 flex flex-wrap gap-1 rounded-xl border border-teal-900/15 bg-white p-1.5" aria-label="Review and outputs">
+      {["Review","Questions","Brief","Checklist"].map(name=>
+        <button key={name} aria-pressed={tab===name} disabled={editing!==null}
+          className={"flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold "+(tab===name?"bg-teal-800 text-white":"hover:bg-teal-50")}
+          onClick={()=>switchTab(name)}>{name}</button>)}
+    </nav>
+    {tab!=="Review" ? <section className="panel">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">{tab==="Questions"?"Client questions":tab==="Brief"?"Project brief":"Deliverables checklist"}</h2>
+        <button onClick={copy} disabled={!copyText.trim() || editing!==null}
+          className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Copy {tab.toLowerCase()}</button>
+      </div>
+      <div role="status" className="mt-2 text-sm font-medium text-teal-800">{copied}</div>
+      {fallback && <label>Clipboard unavailable. Select and copy this text manually.
+        <textarea autoFocus readOnly onFocus={e=>e.target.select()} className="w-full rounded-lg border p-3" rows={6} value={fallback}/>
+      </label>}
+      {tab==="Questions" ? <>
+        <p className="my-3 text-sm text-slate-600">Conflicts and blockers come first. Edit the message before copying. Nothing is sent automatically.</p>
+        <textarea aria-label="Client message" rows={16} className="w-full rounded-xl border border-slate-300 p-4 leading-7"
+          value={message ?? client.message} placeholder="No questions generated. Add a message if needed."
+          onChange={e=>{resetCopy();setMessage(e.target.value);}} />
+        {message!==null && <button className={actions} onClick={()=>{resetCopy();setMessage(null);}}>Restore suggested message</button>}
+        {client.remaining.length>0 && <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold">Follow-up questions ({client.remaining.length}) · outside this message</summary>
+          {client.remaining.map(q=><p key={q} className="mt-2">{q}</p>)}</details>}
+      </> : <>
+        <p className="mb-4 text-sm text-slate-600">Edits carry across the review, brief and checklist. Personal changes stay labelled “You added”.</p>
+        {tab==="Checklist" && !docs.tasks.length && <p>No confirmed deliverables, features or responsibilities yet.</p>}
+        {(tab==="Brief"?docs.rows:docs.tasks).map(row=><div key={row.id} className="flex items-start gap-3 border-t border-slate-200 py-4">
+          {tab==="Checklist" && <input type="checkbox" className="mt-1 size-5 shrink-0 accent-teal-800"
+            aria-label={"Complete "+row.text} checked={row.done} disabled={editing!==null} onChange={()=>{
+              resetCopy();setChecked(row.done?checked.filter(n=>n!==row.id):[...checked,row.id]);
+            }}/>}
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <span className="badge text-xs" data-status={items[row.id].status}>{row.label}</span>
+            {editing===row.id ? <form className="mt-2" onSubmit={e=>{e.preventDefault();if(value.trim())save(row.id,value.trim());}}>
+              <textarea aria-label="Your wording" className="w-full rounded-lg border p-3" autoFocus value={value} onChange={e=>setValue(e.target.value)} />
+              <button className={actions} disabled={!value.trim()}>Save</button>
+              <button type="button" className={"ml-4 "+actions} onClick={()=>edit(null)}>Cancel</button>
+            </form> : <p className={"mt-2 font-semibold "+(row.done && tab==="Checklist"?"line-through":"")}>{row.text}</p>}
+            {row.quote && (row.changed || row.quote!==row.text) && <p className="mt-1 text-sm text-slate-600">{row.changed?"Original context only · ":""}“{row.quote}”</p>}
+          </div>
+          {editing===null && <button className={actions} aria-label={"Edit "+row.text} onClick={()=>{resetCopy();edit(row.id);setValue(row.text);}}>Edit</button>}
+        </div>)}
+      </>}
+    </section> : <>
+    <div className="my-6 flex flex-wrap gap-2" aria-label="Filter findings" role="group">
+      {["All", ...Object.keys(symbols)].map(name => {
+        const count = name === "All" ? items.length : items.filter(i => i.status === name).length;
+        if (!count && name !== "All") return null;
+        return <button key={name} disabled={editing !== null} aria-pressed={filter === name}
+          onClick={() => {filterBy(name); select(null);}}
+          className="filter rounded-full border border-teal-900/20 bg-white px-3 py-2 text-sm font-medium">
+          {name} <span className="ml-1 tabular-nums">{count}</span>
+        </button>;
+      })}
+    </div>
+    <div className="grid items-start gap-5 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
+      <aside className="panel md:sticky md:top-5">
+        <h2 className="font-semibold">Original request</h2>
+        <p className="my-4 max-h-[42vh] overflow-auto whitespace-pre-wrap wrap-anywhere text-[17px] leading-8 md:max-h-[56vh]">
+          {active && active.start !== null && active.end !== null ? <>
+            {source.slice(0,active.start)}<mark ref={mark} tabIndex={-1}
+              className="rounded bg-amber-200 text-slate-950">{source.slice(active.start,active.end)}</mark>{source.slice(active.end)}
+          </> : source}
+        </p>
+        <div className="border-t border-slate-200 pt-4 text-sm text-slate-600">
+          {active && active.start !== null ?
+            <button className={actions} onClick={() => setJump("card")}>Return to point {active.id + 1} →</button> :
+            "The original stays unchanged when you edit a point."}
+        </div>
+      </aside>
+      <section aria-label="Review points" className="grid min-w-0 gap-3">
+        {review.rejected > 0 && <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-900">
+          Hidden suggestions with unmatched quotes: {review.rejected}. Check the original for omissions.</p>}
+        {!items.length && <p>No usable points found. Return to the input and try again.</p>}
+        {visible.map(item => <article key={item.id} id={"point-" + item.id} tabIndex={-1}
+          className={"panel wrap-anywhere " + (selected === item.id ? "selected" : "")}>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <span className="badge" data-status={item.status}>{symbols[item.status]} {item.status}</span>
+            <span>{item.category}</span>
+            {editing !== item.id && <button className={"ml-auto " + actions} disabled={editing !== null}
+              aria-label={"Edit point " + (item.id+1)}
+              onClick={() => { edit(item.id); setValue(item.statement); select(item.id); }}>Edit</button>}
+          </div>
+          {editing === item.id ? <form className="mt-3" onSubmit={event => {
+            event.preventDefault();
+            if (value.trim()) save(item.id,value.trim());
+          }}>
+            <label className="text-sm">Your wording
+              <textarea autoFocus rows={2} className="mt-2 w-full rounded-lg border border-slate-400 p-3 text-base"
+                value={value} onChange={e=>setValue(e.target.value)}
+                onKeyDown={e=>{if(e.key==="Escape") edit(null);}} />
+            </label>
+            <p className="text-sm text-slate-600">Changes are labelled “You added” and stay in this tab.</p>
+            <div className="mt-3 flex gap-4">
+              <button disabled={!value.trim()} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Save</button>
+              <button type="button" className={actions} onClick={()=>edit(null)}>Cancel</button>
+            </div>
+          </form> : <h3 className="mt-3 text-lg font-semibold">{item.statement}</h3>}
+          {edits[item.id] && editing !== item.id &&
+            <button className={actions} disabled={editing !== null} onClick={() => save(item.id,assessment.items[item.id].statement)}>Restore original</button>}
+          {item.start !== null ?
+            <button className="trace" onClick={()=>{select(item.id);setJump("source");}}>
+              <span className="block text-xs font-semibold">{edits[item.id] ? "Original context only" : "Show in request"} ↗</span>
+              <span className="whitespace-pre-wrap">“{item.quote}”</span>
+            </button> :
+            <p className="mt-3 text-sm text-slate-600">{item.reason} {item.quote}</p>}
+        </article>)}
+      </section>
+    </div>
+    </>}
+  </main>;
+}
+
+

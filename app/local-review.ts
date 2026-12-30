@@ -1,0 +1,36 @@
+import { verify } from "./verify.ts";
+
+// Only propose literal spans. The same verifier and assessment run in both modes.
+const patterns: [string,RegExp][] = [
+  ["Deliverable", /\b(?:e-?commerce (?:website|site|app|store)|shopping website|online (?:store|shop)|landing page|website|web app|mobile app|logo|brochure|poster|dashboard)\b/gi],
+  ["Feature", /\b(?:online payments?|mobile support|mobile[- ]friendly|work on mobile|responsive design|customer reviews?|blog|booking|admin panel|shopping cart|checkout|contact form|order tracking|product catalogue|UPI|Razorpay|Stripe|cash on delivery|free shipping|pickup|collection only)\b/gi],
+  ["Feature", /\b(?:\d+|one|single)[ -](?:pages?|products?|items?|SKUs?)\b/gi],
+  ["Constraint", /(?:\bbudget\s*(?:is|of|:|=)?\s*(?:₹|\$|€|£|INR|Rs\.?)?\s*|[₹$€£]\s*|\bINR\s*)\d+(?:[,.]\d+)*(?:k| lakh)?\b/gi],
+  ["Date", /\b(?:(?:within|in|by|deadline(?: is)?|launch(?: it)?|due)\s*:?\s*(?:\d+\s*(?:days?|weeks?|months?)|tomorrow|today|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,? \d{4})?|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: \d{4})?))\b/gi],
+  ["Responsibility", /\b(?:I|we|the client|client)(?:['’]ll| will)? (?:provide|supply|send|write)s? (?:the |all )?(?:product )?(?:photos|images|content|text|copy|descriptions)\b/gi],
+];
+
+export function localReview(source:string) {
+  const proposals:Parameters<typeof verify>[1]=[];
+  const seen = new Set<string>();
+  for (const [category, pattern] of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      const before=source.slice(0,match.index);
+      const negative=before.match(/\b(?:no|without|exclude|skip|(?:do not|don['’]t) (?:need|want)) (?:an? )?$/i);
+      const uncertain=before.match(/\b(?:maybe|perhaps|might|possibly)\b[^.!?;\n]{0,50}$/i);
+      const repeated=source.indexOf(match[0])!==source.lastIndexOf(match[0]);
+      const positive=repeated && category==="Feature"
+        ? before.match(/\b(?:need|want|include|add|enable|support|require) (?:an? )?$/i) : null;
+      const quote=(uncertain?.[0] ?? negative?.[0] ?? positive?.[0] ?? "")+match[0];
+      if (seen.has(quote)) continue;
+      seen.add(quote);
+      const context=before.split(/[.!?;\n]/).at(-1) ?? "";
+      const questionable=uncertain || /\b(?:could|might|optional|consider|example|such as|like|existing|already have|if)\b/i.test(context)
+        || /^[^.!?;\n]*\?/.test(source.slice(match.index!+match[0].length));
+      proposals.push({category,statement:quote,quote,
+        status:questionable?"Unclear":negative?"Excluded":"Candidate"});
+    }
+  }
+  return verify(source,proposals);
+}
+
