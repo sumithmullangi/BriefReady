@@ -7,15 +7,17 @@ import { assess } from "./rules";
 import { useMemo, useEffect, useRef, useState } from "react";
 import type { Review } from "./verify";
 
-type Props = { source: string; review: Review; notice: string; back: () => void };
+import { SaveProject, type Project } from "./projects";
+type Props = { owner:string; initial?:Project; source: string; review: Review; notice: string; back: () => void };
 const symbols: Record<string,string> = {
   "Earlier wording": "↶", Confirmed: "✓", Unclear: "?", Missing: "…", Excluded: "−", "You added": "✎",
 };
 
-export default function Workspace({ source, review, notice, back }: Props) {
+export default function Workspace({ source, review, notice, back, owner, initial }: Props) {
+  const saved=initial?.snapshot;
   const [expanded,setExpanded]=useState(false);
   const [selected, select] = useState<number | null>(null);
-  const [edits, setEdits] = useState<Record<number,string>>({});
+  const [edits, setEdits] = useState<Record<number,string>>(saved?.edits??{});
   const [editing, edit] = useState<number | null>(null);
   const [value, setValue] = useState("");
   const [filter, filterBy] = useState("All");
@@ -23,10 +25,10 @@ export default function Workspace({ source, review, notice, back }: Props) {
   const mark = useRef<HTMLElement>(null);
   const base = useMemo(() => assess(source,review),[source,review]);
   const [tab, setTab] = useState("Review");
-  const [message, setMessage] = useState<string|null>(null);
-  const [history,setHistory]=useState<Round[]>([]);
-  const [reply,setReply]=useState("");
-  const [approved,setApproved]=useState<string[]>([]);
+  const [message, setMessage] = useState<string|null>(saved?.message??null);
+  const [history,setHistory]=useState<Round[]>(saved?.history??[]);
+  const [reply,setReply]=useState(saved?.reply??"");
+  const [approved,setApproved]=useState<string[]>(saved?.approved??[]);
   const suggestions=useMemo(()=>matchReply(base,reply,message===null && !history.length),[base,reply,message,history.length]);
   const incoming=suggestions.matches.filter(m=>approved.includes(m.topic));
   const previous=currentAnswers(history);
@@ -67,7 +69,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
     resetRevisedTasks([topic]);
     setApproved(old=>old.includes(topic)?old.filter(t=>t!==topic):[...old,topic]);
   }
-  const [checked, setChecked] = useState<number[]>([]);
+  const [checked, setChecked] = useState<number[]>(saved?.checked??[]);
   const [copied, setCopied] = useState("");
   const [fallback, setFallback] = useState("");
   const client = questions(assessment);
@@ -120,12 +122,15 @@ export default function Workspace({ source, review, notice, back }: Props) {
   }
   function leave() {
     if ((history.length || reply || editing !== null || message !== null || checked.length || Object.keys(edits).length) &&
-        !window.confirm("Return to the original request and discard your review edits?")) return;
+        !window.confirm("Return to input? Any unsaved changes will be lost.")) return;
     back();
     window.scrollTo(0,0);
   }
   return <main className="desk">
-    <Header><button onClick={leave} className={actions}>← Back to input</button></Header>
+    <Header>{owner && <SaveProject owner={owner} initial={initial} editing={editing!==null}
+      snapshot={{version:1,source,review,notice,edits,checked,message,history,reply,approved}}
+      progress={{blockers:assessment.blockers.length,total:docs.tasks.length,completed:docs.tasks.filter(t=>t.done).length}}/>}
+      <button onClick={leave} className={actions}>← Back to input</button></Header>
     <div className="desk-title">
       <h1>Request review</h1>
       <span className="mode-tag">{notice?"Rules-only review":"Gemini + rules"}</span>
@@ -170,7 +175,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
       <h2 className="text-xl font-semibold">Client reply {history.length+1}</h2>
       {history.length>0 && <div className="mt-4 rounded-xl border border-teal-900/15 bg-teal-50/50 p-4">
         <h3 className="font-semibold">Reply history</h3>
-        <p className="mb-3 text-sm text-slate-600">Kept in this tab until you refresh or return to input.</p>
+        <p className="mb-3 text-sm text-slate-600">Unsaved replies clear on refresh or return to input.</p>
         {history.map((round,index)=><details key={index} className="border-t border-teal-900/10 py-2">
           <summary className="cursor-pointer text-sm font-semibold">Reply {index+1} · {round.answers.length} approved</summary>
           <p className="my-2 whitespace-pre-wrap wrap-anywhere text-sm">{round.text}</p>
@@ -305,7 +310,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
                 value={value} onChange={e=>setValue(e.target.value)}
                 onKeyDown={e=>{if(e.key==="Escape") edit(null);}} />
             </label>
-            <p className="text-sm text-slate-600">Changes are labelled “You added” and stay in this tab.</p>
+            <p className="text-sm text-slate-600">Changes are labelled “You added” and included when you save a project.</p>
             <div className="mt-3 flex gap-4">
               <button disabled={!value.trim()} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Save</button>
               <button type="button" className={actions} onClick={()=>edit(null)}>Cancel</button>

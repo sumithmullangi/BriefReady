@@ -16,7 +16,7 @@ const paths = {
 export function Icon({name}:{name:keyof typeof paths}) {
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }
-export function Header({children}:{children?:ReactNode}) {
+export function Header({children,projects}:{children?:ReactNode;projects?:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null);
   return <header className="mast">
     <div className="brand">
@@ -26,14 +26,14 @@ export function Header({children}:{children?:ReactNode}) {
         <path d="M14 11h14m-14 5h8m-8 7 4 4 9-9" fill="none" stroke="#fcfaf1" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>BriefReady
     </div>
-    {children ?? <div className="flex items-center gap-2 sm:gap-5"><button className="help" onClick={()=>dialog.current?.showModal()}><Icon name="help"/>How it works</button><Account/></div>}
+    {children ?? <div className="flex items-center gap-2 sm:gap-5"><button className="help" onClick={()=>dialog.current?.showModal()}><Icon name="help"/>How it works</button>{projects}<Account/></div>}
     <dialog ref={dialog} className="guide" aria-labelledby="guide-title">
       <h2 id="guide-title" className="text-2xl font-semibold">How BriefReady works</h2>
       <ol className="my-5 list-decimal space-y-4 pl-5">
         <li>Paste a fictional project request. Choose local rules or send it to Gemini for AI analysis.</li>
         <li>Check each quote against the source. Review anything unclear, missing or contradictory.</li>
         <li>Copy the questions. Paste a fictional client reply and approve the answers you trust.</li>
-        <li>Review the updated brief and checklist. Copy what you want to keep before refreshing.</li>
+        <li>Review the updated brief and checklist. Save to your account or copy your work before refreshing.</li>
       </ol>
       <button className="primary" onClick={()=>dialog.current?.close()}>Got it</button>
     </dialog>

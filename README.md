@@ -1,6 +1,6 @@
 # BriefReady
 
-Solo hackathon project. Step 3 sends fictional examples to Gemini 3.1 Flash-Lite via a Next.js POST route. Use only a free-tier project. Set GEMINI_API_KEY in .env.local before starting the server. No application database or request logging. Google may process and retain free-tier content.
+Solo hackathon project. Step 3 sends fictional examples to Gemini 3.1 Flash-Lite via a Next.js POST route. Use only a free-tier project. Set GEMINI_API_KEY in .env.local before starting the server. No automatic project saves or application request logging. Google may process and retain free-tier content.
 
 Run with Node.js 24 and npm. Use npm ci, then npm run dev. Verify with npm run check and npm run build.
 
@@ -17,7 +17,7 @@ Codex also wrote the Gemini REST integration, draft UI and tests. Zod 4 generate
 
 ## Step 4 review workspace
 
-Codex wrote the review UI and browser tests. Select a quote to highlight its exact range in the immutable request. Missing or repeated phrases have no unique highlight. Changing a statement marks it as You added and keeps the quote only as original context. Restore original removes the local edit. Returning to the input discards the review. Refreshing loses all changes.
+Codex wrote the review UI and browser tests. Select a quote to highlight its exact range in the immutable request. Missing or repeated phrases have no unique highlight. Changing a statement marks it as You added and keeps the quote only as original context. Restore original removes the local edit. Returning to the input discards the review. Refreshing loses unsaved changes.
 
 Run node tests/verify.mjs and node tests/analyse.mjs for offline checks. The optional tests/workspace.cjs script uses Playwright and Edge with a simulated API response at widths 1100 and 375. It expects npm run dev -- --hostname 127.0.0.1 --port 3120 and Playwright available to Node. Testing used the bundled Playwright installation outside the app dependencies. No live AI call is made by these tests.
 
@@ -43,7 +43,7 @@ Run node tests/local-review.mjs. The browser tests also simulate rate limiting a
 
 The Client reply tab runs in browser memory. Paste one fictional answer per line. It matches supported whole phrases to open topics. Only approved matches change readiness, remove resolved questions and appear in the brief as Client answered with the reply quote. Undo restores the original evidence. The original request is never overwritten. Approved scope decisions update the checklist. Check the resulting scope manually.
 
-Use short codes such as 1A only for conflict options in the original, unedited question order. For subsequent conversations use full phrases. Select Keep approvals and add next reply to retain a message and start another. For a supported topic, approving a replacement updates the brief and preserves the earlier quote in history. Undo restores the previous answer. Reopen the previous reply from an empty reply box to work backwards. History is in memory only and clears on reload or return to input. Codex added multi-reply support and synthetic tests for approval, revision and undo. Matching is limited to common patterns and may miss complex or contradictory replies. Edited question messages are retained until restored.
+Use short codes such as 1A only for conflict options in the original, unedited question order. For subsequent conversations use full phrases. Select Keep approvals and add next reply to retain a message and start another. For a supported topic, approving a replacement updates the brief and preserves the earlier quote in history. Undo restores the previous answer. Reopen the previous reply from an empty reply box to work backwards. Unsaved history clears on reload or return to input. Codex added multi-reply support and synthetic tests for approval, revision and undo. Matching is limited to common patterns and may miss complex or contradictory replies. Edited question messages are retained until restored.
 
 Codex helped implement and test English and Romanised Hindi phrases such as blog nahi chahiye, shayad, baad mein, 15 din mein and photos main dunga. This is partial coverage. Run node tests/replies.mjs for synthetic cases. In the rules-only store example, approving Launch in 15 days. No blog. 50 products. UPI. Pickup only. reduced eight blockers to three. This is a synthetic functional test, not a user study.
 
@@ -59,6 +59,14 @@ Codex designed and implemented the responsive input form, source example, keyboa
 
 Codex added account controls using @supabase/supabase-js 2.121.0. Guest analysis requires no account. Configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local with the hosted project URL and sb_publishable_ key only. Never use a secret or service role key. Restart the dev server after configuration. Allow http://127.0.0.1:3120/ as a local redirect URL in Supabase Auth. For production configure the exact deployed URL and rebuild. Use the same browser to open confirmation and password reset links for PKCE.
 
-Google login is opt-in. Configure the Google provider in Supabase and its callback in Google Cloud before setting NEXT_PUBLIC_GOOGLE_AUTH=true. This client session is for account controls only. It must not be used for server authorization. Project content is not saved to Supabase. The SDK persists the login session in this browser.
+Google login is opt-in. Configure the Google provider in Supabase and its callback in Google Cloud before setting NEXT_PUBLIC_GOOGLE_AUTH=true. Supabase verifies the session and enforces project access in PostgreSQL. Project content is saved only on explicit confirmation. The SDK persists the login session in this browser.
 
-tests/account.cjs uses headless Edge against an isolated test build on port 3192 configured with https://briefreadytest.supabase.co and sb_publishable_mock. It intercepts fictional auth calls in Playwright. Do not point it at a live project. Simulated sign-up, reset request, password sign-in, profile and logout passed. Live project setup, email links and Google login still need verification.
+tests/account.cjs uses headless Edge against an isolated test build on port 3192 configured with https://briefreadytest.supabase.co and sb_publishable_mock. It intercepts fictional auth calls in Playwright. Do not point it at a live project. Simulated sign-up, reset request, password sign-in, profile and logout passed. The developer reported a successful live email signup, refresh and sign-out/sign-in test. Google login remains unverified.
+
+## Private projects
+
+Codex added app/projects.tsx, the database migration, workspace integration and simulated browser tests. For a fresh Supabase project apply supabase/migrations/20261230141500_projects.sql once through the SQL editor. The original BriefReady instance already has this migration. Row-level security checks the authenticated owner for reads and writes. No service role key is required.
+
+Use only fictional examples. Sign in before reviewing. Save project opens a confirmation dialog. Save to cloud stores the source, review, questions, edits, replies including unapproved drafts, approvals and checklist state in Supabase. The database caps each snapshot at 512 KiB. Only explicit saves persist changes. Open My projects from the input page to resume or permanently delete a save. Reopening validates the snapshot and quote evidence and regenerates outputs locally. Updates and deletes check the revision to avoid overwriting newer changes. Use Save a copy if an update conflicts.
+
+The account test simulates storage, cancellation, restoring answers and tasks after refresh, updates, stale revisions and deletion. A separate rolled-back SQL check in Supabase returned one visible synthetic row for the owner, zero for another identity and no guest read privilege. Test the full live flow separately.

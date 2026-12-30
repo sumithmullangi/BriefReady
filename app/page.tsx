@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { connect } from "./account";
+import { Projects, type Project } from "./projects";
+import { useState, useEffect, useRef } from "react";
 import { Header, Icon } from "./header";
 import Workspace from "./workspace";
 import { localReview } from "./local-review";
@@ -15,6 +17,33 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Review>();
   const [notice, setNotice] = useState("");
+
+  const [owner,setOwner]=useState("");
+  const lastOwner=useRef("");
+  const [project,setProject]=useState<Project>();
+  useEffect(()=>{
+    const sub=connect()?.auth.onAuthStateChange((_,session)=>{
+      const id=session?.user.id??"";
+      if(lastOwner.current && lastOwner.current!==id){
+        setProject(undefined);
+        setDraft(undefined);
+        setRequest("");
+        setSynthetic(false);
+        setNotice("");
+      }
+      lastOwner.current=id;
+      setOwner(id);
+    });
+    return ()=>sub?.data.subscription.unsubscribe();
+  },[]);
+  function open(saved:Project){
+    if(request.trim() && !window.confirm("Replace the current input with this saved project?")) return;
+    setProject(saved);
+    setRequest(saved.snapshot.source);
+    setNotice(saved.snapshot.notice);
+    setSynthetic(false);
+    setDraft(saved.snapshot.review);
+  }
 
   function change(text: string) {
     setRequest(text);
@@ -48,10 +77,10 @@ export default function Home() {
       setBusy(false);
     }
   }
-  if (draft) return <Workspace source={request} review={draft} notice={notice} back={() => setDraft(undefined)} />;
+  if (draft) return <Workspace owner={owner} initial={project} source={request} review={draft} notice={notice} back={() => {setDraft(undefined);setProject(undefined);}} />;
   return (
     <main className="entry">
-      <Header/>
+      <Header projects={owner && !busy ? <Projects key={owner} owner={owner} open={open}/> : null}/>
       <div className="intro-grid">
         <section className="intro">
           <p className="eyebrow">Project brief builder</p>
@@ -92,7 +121,7 @@ export default function Home() {
           {busy && <p role="status" className="mt-3 text-sm">Waiting for Gemini. This can take up to a minute.</p>}
         </section>
       </div>
-      <footer className="entry-foot">Session only · Copy your work before refreshing.</footer>
+      <footer className="entry-foot">Save a project when signed in or copy your work before refreshing.</footer>
     </main>
   );
 }

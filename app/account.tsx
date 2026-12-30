@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 let client:SupabaseClient|undefined;
-function connect(){
+export function connect(){
   if(!url || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || !key?.startsWith("sb_publishable_")) return;
   return client ??= createClient(url,key,{auth:{flowType:"pkce",detectSessionInUrl:true}});
 }
@@ -96,7 +96,7 @@ export default function Account(){
     </button>
     <dialog ref={dialog} aria-labelledby="account-title" className="guide" onClose={()=>{dialog.current?.querySelector("form")?.reset();setInfo("");}}>
       <h2 id="account-title" className="text-2xl font-semibold">{titles[mode]}</h2>
-      <p className="my-3 text-sm text-slate-600">Optional account. Briefs still clear on refresh.</p>
+      <p className="my-3 text-sm text-slate-600">Saving is optional. Unsaved changes clear on refresh.</p>
       {!ready ? <p role="status">Sign-in is awaiting project setup. You can use all brief tools as a guest.</p> :
       <form key={mode} className="grid gap-4" onSubmit={submit}>
         {mode==="profile" ? <p className="wrap-anywhere">{user?.email}</p> :
