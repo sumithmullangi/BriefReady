@@ -7,12 +7,27 @@ const assert=require("node:assert/strict");
  page.setDefaultTimeout(5000);
  const calls=[];
  let offline=true,project=null,stale=false;
- let writes=0;
+ let writes=0,link=null;
+ const token="12345678-1234-4321-a234-123456789abc";
  await page.route("https://briefreadytest.supabase.co/**",route=>{
    const req=route.request();
    const path=new URL(req.url()).pathname.split("/").at(-1);
    calls.push(path);
    if(offline) return route.abort();
+   if(path==="brief_links"){
+     if(req.method()==="POST"){
+       const body=req.postDataJSON();
+       assert.deepEqual(Object.keys(body).sort(),["body","project_id","revision"]);
+       assert.ok(!body.body.includes("private-test-marker"));
+       link={...body,token,revoked:false,expires_at:new Date(Date.now()+60000).toISOString()};
+       return route.fulfill({status:201,body:""});
+     }
+     if(req.method()==="PATCH"){
+       link.revoked=true;
+       return route.fulfill({json:{token}});
+     }
+     return route.fulfill({json:link?[link]:[]});
+   }
    if(path==="briefready_projects"){
      const url=new URL(req.url());
      const method=req.method();
@@ -60,7 +75,7 @@ const assert=require("node:assert/strict");
  await fill();
  await form.getByText("Sign in").click();
  await page.getByRole("button",{name:"Profile",exact:true}).waitFor();
- await page.locator("#request").fill("I need an e-commerce website. Budget ₹25,000.");
+ await page.locator("#request").fill("I need an e-commerce website. Budget ₹25,000. private-test-marker.");
  await page.getByRole("checkbox").check();
  await click("Use rules only");
  await click("Client reply");
@@ -83,6 +98,52 @@ const assert=require("node:assert/strict");
  await click("Open");
  await click("Client reply");
  await page.getByText(/Reply 1 · 1 approved/).waitFor();
+ await click("Client review");
+ await page.getByText("Create review link").waitFor();
+ assert.equal(link,null);
+ await click("Create review link");
+ const address=await page.getByLabel("Review address").inputValue();
+ assert.equal(address,"http://127.0.0.1:3192/review#"+token);
+ await click("Close");
+ const guest=await browser.newPage({viewport:{width:375,height:800}});
+ guest.setDefaultTimeout(5000);
+ let blockers=3;
+ await guest.route("https://briefreadytest.supabase.co/**",route=>{
+   const req=route.request();
+   assert.ok(req.url().endsWith("/rpc/brief_review"));
+   const {k,d,f}=req.postDataJSON();
+   assert.equal(k,token);
+   if(link.revoked)return route.fulfill({body:"null",contentType:"application/json"});
+   if(d){link.decision=d;link.feedback=f;link.responded_at=new Date().toISOString();}
+   return route.fulfill({json:{body:link.body,revision:1,blockers,answered:!!link.decision}});
+ });
+ await guest.goto(address);
+ await guest.getByText(/Approval is unavailable/).waitFor();
+ assert.equal(await guest.getByText("Approve brief").count(),0);
+ await guest.locator("textarea").fill("5 pages");
+ guest.once("dialog",d=>d.accept());
+ await guest.getByText("Send clarification").click();
+ await guest.getByText("Clarification sent.").waitFor();
+ await click("Client review");
+ await click("Review as client reply");
+ assert.equal(await page.getByLabel("Fictional client reply").inputValue(),"5 pages");
+ await page.getByRole("button",{name:"Approve",exact:true}).waitFor();
+ await click("Client review");
+ await click("Revoke link");
+ await page.getByText(/Link revoked/).waitFor();
+ await click("Close");
+ await guest.reload();
+ await guest.getByText(/invalid, expired/).waitFor();
+ blockers=0;
+ link={...link,decision:null,revoked:false};
+ await guest.reload();
+ await guest.getByRole("checkbox").check();
+ guest.once("dialog",d=>d.accept());
+ await guest.getByText("Approve brief").click();
+ await guest.getByText("Approval recorded.").waitFor();
+ assert.equal(link.decision,"approve");
+ await guest.close();
+ console.log("Simulated review preview, anonymous clarification, manual import, revocation and approval passed");
  await click("Checklist");
  assert.ok(await page.getByRole("checkbox").first().isChecked());
  await page.getByRole("checkbox").first().uncheck();

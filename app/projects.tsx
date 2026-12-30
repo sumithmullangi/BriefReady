@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { z } from "zod";
+import { Share } from "./share";
 import { connect } from "./account";
 import { verify, type Review } from "./verify";
 import type { Round } from "./replies";
@@ -91,7 +92,8 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
   </>;
 }
 
-export function SaveProject({owner,initial,snapshot,progress,editing,onSaved}:{
+export function SaveProject({owner,initial,snapshot,progress,editing,onSaved,preview,onReply}:{
+  preview:string; onReply:(text:string)=>boolean;
   onSaved:(title:string)=>void;
   owner:string;initial?:Project;snapshot:Snapshot;progress:Pick<Row,"blockers"|"completed"|"total">;editing:boolean
 }){
@@ -133,9 +135,11 @@ export function SaveProject({owner,initial,snapshot,progress,editing,onSaved}:{
     <button disabled={editing||busy} className="example-btn" onClick={()=>{
       setError("");setTitle(saved?.row.title??"");dialog.current?.showModal();
     }}>Save project</button>
+    {saved && <Share key={saved.row.id+"-"+saved.row.revision} id={saved.row.id} revision={saved.row.revision}
+      dirty={dirty} onReply={onReply} body={saved.row.title+"\n\n"+preview}/>}
     <dialog className="guide" ref={dialog} aria-labelledby="save-title" onCancel={e=>{if(busy)e.preventDefault();}}>
       <h2 id="save-title" className="text-xl font-semibold">Save project</h2>
-      <p className="my-3">This saves your fictional request, review, edits, questions, replies and checklist to your private Supabase project list. Future changes require another save.</p>
+      <p className="my-3">This saves your fictional request, review, edits, questions, replies and checklist to your private Supabase project list. Updating a project closes its current review link. Future changes require another save.</p>
       <label>Project name<input className="my-2 w-full rounded-lg border p-3" value={title} maxLength={80} disabled={busy} onChange={e=>setTitle(e.target.value)}/></label>
       {error && <p role="alert" className="my-2 text-red-800">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">

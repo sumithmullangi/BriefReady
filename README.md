@@ -74,3 +74,11 @@ The account test simulates storage, cancellation, restoring answers and tasks af
 ## Local exports
 
 Codex added app/brief-export.tsx, print styles and workflow tests. In Brief or Checklist choose Print / Save PDF and select a local PDF destination in the browser, or use Download text for a UTF-8 file. Both use the current review and checklist, including unsaved changes after finishing edits. Export requires no API, additional library or database write. Review the contents before sharing. Browser print support and default headers vary. The automated Edge test checks the print action, renders a PDF with print styles and verifies text downloads at desktop and phone widths. It does not operate the native print dialog.
+
+## Optional client review
+
+Codex added app/share.tsx, app/review/page.tsx, workspace integration, review link policies and two-browser tests. Apply supabase/migrations/20261230143500_review_links.sql after the project migration in a new installation. Both are applied in the original Supabase project. Keep brief_private outside the exposed API schemas.
+
+Open a saved project and select Client review. Preview the title, brief and questions, including any personal edits and quoted evidence. Creating the link stores that exact text. It omits the full project snapshot, unapproved replies and checklist state. No email is sent. Use synthetic data. The owner can refresh status, import an answer for manual matching or revoke access. Updating a project invalidates its link. Retire the inactive link before creating a replacement. Responses stay associated with their original versions until project deletion.
+
+The random link token travels in the URL fragment and a Supabase RPC request body. Anyone with the URL can read the preview and submit one response during seven days unless revoked or superseded. Do not publish links or paste them into logs. Anonymous responses are unverified feedback, unsuitable for identity verification or a contractual signature. The database checks the saved blocker count and locks the response row before recording approval. A response never changes the private project automatically. Revocation prevents future access through the link but cannot recall copies. Localhost links work on the host computer only. For remote testing create links from the deployed HTTPS site.

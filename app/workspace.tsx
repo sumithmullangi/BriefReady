@@ -130,7 +130,14 @@ export default function Workspace({ source, review, notice, back, owner, initial
   }
   return <main className="desk">
     <Header>{owner && <SaveProject onSaved={setProjectName} owner={owner} initial={initial} editing={editing!==null}
-      snapshot={{version:1,source,review,notice,edits,checked,message,history,reply,approved}}
+      preview={[docs.brief,message??client.message].filter(Boolean).join("\n\n")}
+      onReply={text=>{
+        if(editing!==null || reply.trim() || approved.length)return false;
+        setReply(text);
+        switchTab("Client reply");
+        return true;
+      }}
+      snapshot={{version:1,source,notice,review,edits,checked,message,reply,approved,history}}
       progress={{blockers:assessment.blockers.length,total:docs.tasks.length,completed:docs.tasks.filter(t=>t.done).length}}/>}
       <button onClick={leave} className={actions}>← Back to input</button></Header>
     <div className="desk-title">
