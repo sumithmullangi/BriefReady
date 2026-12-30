@@ -23,3 +23,12 @@ assert.ok(a.items.some(i=>i.category==="Date" && i.status==="Confirmed"));
 assert.ok(a.items.some(i=>i.quote==="ASAP" && i.status==="Unclear"));
 assert.equal(assess("hello",localReview("hello")).status,"Not ready to quote");
 console.log("Local mode checks passed");
+
+for(const question of ["Booking?","UPI or Stripe.","Agar budget allows, booking chahiye.","We might need a blog.","Pickup ya free shipping."]){
+  const review=localReview(question);
+  assert.ok(review.items.length>0 && review.items.every(i=>i.status==="Unclear"),question);
+}
+const accepted="Accepted when checkout works on mobile.";
+assert.equal(localReview(accepted).items[0].quote,accepted.slice(0,-1));
+assert.ok(!assess(accepted,localReview(accepted)).blockers.includes("Acceptance criteria"));
+console.log("Questions, conditional scope, alternative choices and explicit acceptance criteria passed");

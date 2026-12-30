@@ -70,7 +70,8 @@ export default function Home() {
       const data = await response.json();
       if (response.ok && Array.isArray(data?.items) && data.items.length) setDraft(data);
       else useRules(response.status===429 ? "Request limit reached." :
-        response.ok ? "No usable AI results." : "AI analysis unavailable.");
+        response.ok ? "No usable AI results." : response.status===502 && typeof data?.error==="string" ?
+          data.error : "AI analysis unavailable.");
     } catch {
       useRules("The AI request failed or timed out.");
     } finally {

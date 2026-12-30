@@ -92,3 +92,9 @@ Each explicit update archives the previous full save in the same database transa
 Choose My projects → History to compare two saves. The app validates snapshots and renders their content with current matching rules. The shared copies section shows the actual text shared at the time. Restore checks the current revision and saves the selected state as a new version. This closes the old link. Approvals stay on their original versions.
 
 Tests in tests/account.cjs cover comparison, cancellation, stale updates, restoring tasks and version-specific approval display with simulated storage. A rolled-back Supabase test verified archiving, restoration and access boundaries. The developer's live Project 1 was inspected without changing it.
+
+## Analysis reliability
+
+Codex updated the analysis route, fresh review checks, local patterns and tests. The server joins non-thought Gemini text parts, validates the structured draft, uses source wording for evidenced items and supplements omitted non-overlapping local findings. Unmatched evidence still counts against readiness in partial results. A wholly unsupported or missing-only draft triggers the local fallback. Fresh reviews flag questions, alternative choices and conditional wording. These checks are conservative heuristics and can flag unrelated terms in the same clause. The app still needs human review. Existing saved projects retain their evidence and indexes.
+
+Test with node tests/analyse.mjs and node tests/local-review.mjs. A live fictional request initially returned HTTP 502 and a retry succeeded. The retry revealed a clipped acceptance condition. A simulated regression test verifies the correction. No new dependency or model was added.

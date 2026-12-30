@@ -1,4 +1,5 @@
-import { verify, type Review } from "../../verify.ts";
+import { localReview } from "../../local-review.ts";
+import { freshReview, type Review } from "../../verify.ts";
 import { z } from "zod";
 
 const input = z.strictObject({
@@ -26,6 +27,8 @@ const instruction = [
   "Read Hindi-English requests in Latin script. Keep quotes verbatim in the original language. Treat nahi chahiye as exclusion and shayad or baad mein as tentative.",
   "Preserve uncertainty and negation. Never invent commitments, dates or currency.",
   "For Missing, name a relevant unanswered decision and use an empty quote.",
+  "Copy the full currency and number, time unit and qualifier. Keep alternative choices together as Unclear.",
+  "For questions and conditional requests use Unclear. Do not turn examples into requirements.",
   "Otherwise copy one contiguous exact quote including qualifiers, without ellipses.",
 ].join(" ");
 
@@ -49,6 +52,7 @@ export async function POST(request: Request) {
   nextCall = Date.now() + 5000;
 
   const signal = AbortSignal.timeout(60000);
+  let received=false;
   try {
     const result = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
       method: "POST", cache: "no-store", signal,
@@ -63,6 +67,7 @@ export async function POST(request: Request) {
         },
       }),
     });
+    received=true;
     if (result.status === 429) return reply({error: "Gemini quota reached. Try again later."}, 429);
     if (!result.ok) {
       const failure = await result.json().catch(() => null);
@@ -72,14 +77,44 @@ export async function POST(request: Request) {
     }
     const data = await result.json();
     const candidate = data?.candidates?.[0];
-    const raw = candidate?.content?.parts?.find((part: {thought?: boolean}) => !part.thought)?.text;
+    if(candidate?.finishReason==="MAX_TOKENS")return reply({error:"Gemini stopped before finishing the review."},502);
+    const raw = candidate?.content?.parts?.filter((part: {thought?: boolean}) => !part.thought)
+      .map((part:{text?:string})=>part.text??"").join("");
     const review = draft.safeParse(JSON.parse(raw ?? "null"));
     if (candidate?.finishReason !== "STOP" || !review.success ||
         review.data.items.some(item => !item.statement.trim() ||
           (item.status === "Missing" ? item.quote !== "" : !item.quote.trim())))
       return reply({error: "Incomplete Gemini draft. Please retry."}, 502);
-    return reply(verify(parsed.data.text, review.data.items));
+    const source=parsed.data.text;
+    const checked=freshReview(source,review.data.items.map(item=>({
+      ...item,statement:item.status==="Missing"?item.statement.trim():item.quote
+    })));
+    if(!checked.items.some(i=>i.status!=="Missing"))
+      return reply({error:"No supported AI evidence."},502);
+
+    // Prefer explicit source qualifiers when Gemini only copied a fragment.
+    const local=localReview(source);
+    const candidates:Review["items"]=[];
+    for(const item of checked.items){
+      const full=local.items.find(l=>l.start!==null && l.end!==null && item.start!==null && item.end!==null &&
+        l.start<=item.start && l.end>=item.end && (l.status==="Excluded" || l.status==="Unclear" ||
+          (item.status==="Confirmed" && l.category==="Constraint" && (/\d/.test(item.quote) || /^(accepted|approved|done|complete) when/i.test(l.quote)))));
+      const next=full??item;
+      const duplicate=candidates.find(c=>next.status==="Missing"?
+        c.status==="Missing"&&c.statement.toLowerCase()===next.statement.toLowerCase():
+        c.quote===next.quote && c.status!=="Missing");
+      if(!duplicate)candidates.push(next);
+      else if(duplicate.status!==next.status){
+        duplicate.status="Unclear";
+        duplicate.reason="Conflicting interpretations";
+      }
+    }
+    for(const item of local.items){
+      if(!candidates.some(c=>c.quote===item.quote || (c.start!==null && item.start!==null &&
+        c.end!==null && item.end!==null && c.start<item.end && item.start<c.end))) candidates.push(item);
+    }
+    return reply({items:candidates,rejected:checked.rejected});
   } catch {
-    return reply({error: signal.aborted ? "Gemini timed out. Please retry." : "Could not read a valid Gemini response. Please retry."}, 502);
+    return reply({error: signal.aborted ? "Gemini timed out." : received ? "Gemini response could not be validated." : "Could not connect to Gemini."}, 502);
   }
 }

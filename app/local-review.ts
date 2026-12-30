@@ -1,7 +1,8 @@
-import { verify } from "./verify.ts";
+import { freshReview as verify } from "./verify.ts";
 
 // Only propose literal spans. The same verifier and assessment run in both modes.
 const patterns: [string,RegExp][] = [
+  ["Constraint", /\b(?:accepted when|approved when|done when|complete when)\s+[^.!?;\n]{5,}/gi],
   ["Date", /\b(?:\d+\s+din(?:on)?\s+(?:mein|me|ke andar)|kal tak|aaj tak)\b/gi],
   ["Responsibility", /\b(?:(?:product )?(?:photos|images|text|content) (?:main|mai|hum) (?:dunga|dungi|denge|bhejunga|bhejungi)|(?:main|mai|hum) (?:product )?(?:photos|images|text|content) (?:dunga|dungi|denge))\b/gi],
   ["Deliverable", /\b(?:e-?commerce (?:website|site|app|store)|shopping website|online (?:store|shop)|landing page|website|web app|mobile app|logo|brochure|poster|dashboard)\b/gi],
@@ -18,6 +19,7 @@ export function localReview(source:string) {
   for (const [category, pattern] of patterns) {
     for (const match of source.matchAll(pattern)) {
       const before=source.slice(0,match.index);
+      if(category!=="Constraint" && /\b(?:accepted when|approved when|done when|complete when)\s+[^.!?;\n]*$/i.test(before))continue;
       const negative=before.match(/\b(?:no|without|exclude|skip|(?:do not|don['’]t) (?:need|want)) (?:an? )?$/i);
       const uncertain=before.match(/\b(?:maybe|perhaps|might|possibly|shayad|shaayad)\b[^.!?;\n]{0,50}$/i);
       const repeated=source.indexOf(match[0])!==source.lastIndexOf(match[0]);

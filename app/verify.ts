@@ -49,3 +49,25 @@ export function verify(source: string, proposals: Proposal[]) {
   return {items, rejected: proposals.length - items.length};
 }
 export type Review = ReturnType<typeof verify>;
+
+/** Extra checks on new reviews only. Saved evidence keeps its original offsets. */
+export function freshReview(source:string, proposals:Proposal[]) {
+  const result=verify(source,proposals);
+  for(const item of result.items){
+    if(item.status!=="Confirmed" || item.start===null || item.end===null)continue;
+    const left=source.slice(0,item.start).split(/[!?;\n]|\.(?!\d)|\b(?:but|however|lekin|magar)\b/i).at(-1)??"";
+    const right=source.slice(item.end).split(/[!?;\n]|\.(?!\d)|\b(?:but|however|lekin|magar)\b/i)[0];
+    const clause=left+item.quote+right;
+    const partialNumber=(/^\d/.test(item.quote)&&/\d[,.]$/.test(left)) ||
+      (/\d$/.test(item.quote)&&/^[,.]\d/.test(right));
+    const conditional=/\b(?:if|might|could|possibly|considering|depending on|provided that|unless|maybe|optional|shayad|shaayad|agar|ho sakta|pata nahi)\b/i.test(clause);
+    const question=/^[^.!?;\n]*\?/.test(source.slice(item.end)) || item.quote.includes("?");
+    const alternatives=/\b(?:or|ya)\b/i.test(clause);
+    if(partialNumber||conditional||question||alternatives){
+      item.status="Unclear";
+      item.reason=partialNumber?"Incomplete number":alternatives?"Alternatives need a decision":
+        question?"Question, not a commitment":"Conditional wording";
+    }
+  }
+  return result;
+}
