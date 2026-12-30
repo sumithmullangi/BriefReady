@@ -50,3 +50,7 @@ Codex helped implement and test English and Romanised Hindi phrases such as blog
 ## Step 10 checklist updates
 
 Approved replies add supported delivery tasks, client responsibilities and acceptance checks. Budget and deadline remain in the brief. A payment method replaces a generic online payment task. Replacing or undoing a reply resets the affected task and any custom wording on that task. Other checkmarks stay in place. Reply task edits apply only to the checklist and carry the You added label. Codex assisted with implementation and synthetic tests in tests/replies.mjs and tests/workspace.cjs.
+
+## Step 11 interface
+
+Codex designed and implemented the responsive input form, source example, keyboard-accessible help dialog, review navigation and mobile blocker list. The interface uses local system fonts and inline SVG icons. The desktop and phone workflow tests use simulated responses and include help, sample loading, clearing and mobile disclosure controls.

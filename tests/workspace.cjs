@@ -12,10 +12,23 @@ const assert=require("node:assert/strict");
  await page.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.lastCopied=text}}}));
  await page.goto("http://127.0.0.1:3120/");
  await page.waitForLoadState("networkidle");
+ if(process.env.BRIEF_PREVIEW) await page.screenshot({path:process.env.BRIEF_PREVIEW+"/input-"+width+".png",fullPage:true});
+ await page.getByRole("button",{name:"How it works"}).click();
+ await page.getByRole("dialog").waitFor();
+ await page.keyboard.press("Escape");
+ await page.getByText("Try an example").click();
+ assert.match(await page.locator("textarea").inputValue(),/pottery/);
+ await page.getByText("Clear",{exact:true}).click();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.locator("textarea").fill(source);
  await page.getByRole("checkbox").check();
  await page.getByText("Analyse request").click();
  assert.equal(await page.getByLabel("Readiness").getByRole("heading").first().innerText(),"Not ready to quote");
+ if(process.env.BRIEF_PREVIEW) await page.screenshot({path:process.env.BRIEF_PREVIEW+"/review-"+width+".png"});
+ if(width<640) {
+   await page.getByText("Show all blockers +").click();
+   assert.ok(await page.locator("#blockers").isVisible());
+ }
  const summary=await page.getByLabel("Readiness").innerText();
  assert.match(summary,/Number of products/);
  await page.getByLabel("Readiness").getByRole("button",{name:/Launch tomorrow/i}).click();

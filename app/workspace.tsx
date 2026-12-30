@@ -1,5 +1,6 @@
 "use client";
 
+import { Header, Icon } from "./header";
 import { applyReply, currentAnswers, matchReply, type Round } from "./replies";
 import { questions, outputs, replyTaskId } from "./outputs";
 import { assess } from "./rules";
@@ -12,6 +13,7 @@ const symbols: Record<string,string> = {
 };
 
 export default function Workspace({ source, review, notice, back }: Props) {
+  const [expanded,setExpanded]=useState(false);
   const [selected, select] = useState<number | null>(null);
   const [edits, setEdits] = useState<Record<number,string>>({});
   const [editing, edit] = useState<number | null>(null);
@@ -122,26 +124,20 @@ export default function Workspace({ source, review, notice, back }: Props) {
     back();
     window.scrollTo(0,0);
   }
-  return <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-8">
-    <header className="flex items-center justify-between border-b border-teal-900/15 py-5">
-      <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
-        <span aria-hidden="true" className="rounded-lg bg-teal-800 px-2.5 py-1 text-white">✓</span>BriefReady
-      </div>
-      <button onClick={leave} className={actions}>← Back to input</button>
-    </header>
-    <h1 className="mt-8 text-3xl font-semibold tracking-tight sm:text-4xl">Request review</h1>
-    {notice && <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-      <strong className="block text-base">Rules-only review</strong>
-      {notice} Basic English and Hindi-English patterns can miss requirements. Check the original before copying.
-    </div>}
-    <p className="mt-2 text-slate-600">Select a quote to find it in the request. Check the meaning before you use it.</p>
-    <section aria-label="Readiness" className="panel mt-5">
+  return <main className="desk">
+    <Header><button onClick={leave} className={actions}>← Back to input</button></Header>
+    <div className="desk-title">
+      <h1>Request review</h1>
+      <span className="mode-tag">{notice?"Rules-only review":"Gemini + rules"}</span>
+    </div>
+    {notice && <p role="status" className="text-sm text-slate-600">{notice} Check the wording before copying.</p>}
+    <section aria-label="Readiness" className="panel readiness mt-5" data-open={assessment.blockers.length>0}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">{assessment.status}</h2>
-        <span className="text-sm font-semibold">{assessment.blockers.length} open blockers</span>
+        <span className="blocker-count">{assessment.blockers.length} open {assessment.blockers.length===1?"blocker":"blockers"}</span>
       </div>
       <p className="mt-1 text-sm text-slate-600">Based on the request and approved replies. Personal edits do not resolve client decisions.</p>
-      {assessment.conflicts.map(conflict => <div key={conflict.title} className="mt-4 rounded-xl bg-orange-50 p-4 text-orange-950">
+      <div className="conflict-grid">{assessment.conflicts.map(conflict => <div key={conflict.title} className="mt-4 rounded-xl bg-orange-50 p-4 text-orange-950">
         <h3 className="font-semibold">Possible conflict · {conflict.title}</h3>
         <div className="mt-2 flex flex-wrap gap-2">
           {conflict.evidence.map(span => <button key={span.start} disabled={editing !== null}
@@ -153,18 +149,22 @@ export default function Workspace({ source, review, notice, back }: Props) {
             }}>“{span.quote}” ↗</button>)}
         </div>
       </div>)}
-      {assessment.blockers.length>0 && <ul className="mt-4 grid list-inside list-disc gap-1 text-sm text-slate-800 marker:text-orange-700 sm:grid-cols-2">
+      </div>
+      {assessment.blockers.length>0 && <button className="mt-2 text-sm font-semibold text-teal-800 sm:hidden" aria-controls="blockers" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        {expanded?"Hide blockers −":"Show all blockers +"}
+      </button>}
+      {assessment.blockers.length>0 && <ul id="blockers" data-expanded={expanded} className="mt-4 grid list-inside list-disc gap-1 text-sm text-slate-800 marker:text-orange-700 sm:grid-cols-2">
         {assessment.blockers.map(label=><li className="wrap-anywhere" key={label}>{label}</li>)}
       </ul>}
       {assessment.exclusions.length>0 && <p className="mt-4 wrap-anywhere border-t border-slate-200 pt-3 text-sm">
         <strong>Leave out of the quote until clarified</strong> · {assessment.exclusions.join(" · ")}
       </p>}
     </section>
-    <nav className="my-5 flex flex-wrap gap-1 rounded-xl border border-teal-900/15 bg-white p-1.5" aria-label="Review and outputs">
-      {["Review","Questions","Client reply","Brief","Checklist"].map(name=>
+    <nav className="desk-nav" aria-label="Review and outputs">
+      {["Review","Questions","Client reply","Brief","Checklist"].map((name,index)=>
         <button key={name} aria-pressed={tab===name} disabled={editing!==null}
           className={"flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold "+(tab===name?"bg-teal-800 text-white":"hover:bg-teal-50")}
-          onClick={()=>switchTab(name)}>{name}</button>)}
+          onClick={()=>switchTab(name)}><Icon name={(["review","help","reply","document","list"] as const)[index]}/>{name}</button>)}
     </nav>
     {tab==="Client reply" && <section className="panel">
       <h2 className="text-xl font-semibold">Client reply {history.length+1}</h2>
@@ -268,8 +268,9 @@ export default function Workspace({ source, review, notice, back }: Props) {
       })}
     </div>
     <div className="grid items-start gap-5 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
-      <aside className="panel md:sticky md:top-5">
+      <aside className="panel md:sticky md:top-24">
         <h2 className="font-semibold">Original request</h2>
+        <div className="mt-1 text-sm text-slate-600">Select a quote to highlight its source.</div>
         <p className="my-4 max-h-[42vh] overflow-auto whitespace-pre-wrap wrap-anywhere text-[17px] leading-8 md:max-h-[56vh]">
           {active && active.start !== null && active.end !== null ? <>
             {source.slice(0,active.start)}<mark ref={mark} tabIndex={-1}

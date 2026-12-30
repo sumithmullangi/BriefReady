@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Header, Icon } from "./header";
 import Workspace from "./workspace";
 import { localReview } from "./local-review";
 import type { Review } from "./verify";
@@ -49,54 +50,49 @@ export default function Home() {
   }
   if (draft) return <Workspace source={request} review={draft} notice={notice} back={() => setDraft(undefined)} />;
   return (
-    <main className="mx-auto max-w-4xl px-5 pb-12 sm:px-10">
-      <header className="flex items-center justify-between border-b border-teal-900/15 py-6">
-        <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
-          <span aria-hidden="true" className="rounded-lg bg-teal-800 px-2.5 py-1 text-white">✓</span>
-          BriefReady
-        </div>
-        <span className="text-sm text-teal-900">Local preview</span>
-      </header>
-      <h1 className="mt-14 text-4xl font-semibold tracking-tight sm:text-5xl">Review a project request</h1>
-      <p className="mt-4 text-lg text-slate-600">Start with the exact message. Keep vague wording and conflicting details intact.</p>
-      <section className="mt-8 rounded-2xl border border-teal-900/15 bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <label htmlFor="request" className="font-semibold">Original request</label>
-          {request.length === 0 ? (
-            <button className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900"
-              onClick={() => change(sample)}>Try an example</button>
-          ) : (
-            <button disabled={busy} className="px-3 py-2 text-sm underline" onClick={() => change("")}>Clear</button>
-          )}
-        </div>
-        <textarea id="request" aria-describedby="notice count" maxLength={limit}
-          className="mt-4 min-h-60 w-full resize-y rounded-xl border border-slate-300 p-4 leading-7 placeholder:text-slate-500"
-          placeholder="Paste a fictional email or chat message here…"
-          disabled={busy} value={request} onChange={event => change(event.target.value)} />
-        <div className="mt-3 flex flex-wrap justify-between gap-3 text-sm text-slate-600">
-          <p id="notice">Use fictional text only. AI analysis sends it to Google Gemini.</p>
-          <span id="count" className="tabular-nums">{request.length} / {limit}</span>
-        </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-teal-800" disabled={busy}
-              checked={synthetic} onChange={event => setSynthetic(event.target.checked)} />
+    <main className="entry">
+      <Header/>
+      <div className="intro-grid">
+        <section className="intro">
+          <p className="eyebrow">Project brief builder</p>
+          <h1>From a client message to a <em>clear brief.</em></h1>
+          <p className="lede">See what’s agreed, spot missing details and draft the questions to ask before you quote.</p>
+          <div className="example-note">
+            <div className="example-title"><Icon name="chat"/>Example request</div>
+            <p>“I need a <mark>modern</mark> website. My budget is <strong>₹25,000</strong>.”</p>
+            <div className="keys"><span>Budget confirmed</span><span>Style unclear</span><span>Deadline missing</span></div>
+          </div>
+        </section>
+        <section className="sheet" aria-label="New brief">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="request" className="font-semibold text-lg">Original request</label>
+            {request.length===0 ?
+              <button className="example-btn" onClick={()=>change(sample)}>Try an example</button> :
+              <button disabled={busy} className="example-btn" onClick={()=>change("")}>Clear</button>}
+          </div>
+          <div className="editor">
+            <textarea id="request" aria-describedby="notice count" maxLength={limit}
+              placeholder="Paste a fictional email or chat message here…"
+              disabled={busy} value={request} onChange={event=>change(event.target.value)}/>
+            <div className="editor-meta"><span>English or Hinglish</span><span id="count">{request.length.toLocaleString("en-US")} / 6,000</span></div>
+          </div>
+          <label className="consent">
+            <input type="checkbox" disabled={busy} checked={synthetic} onChange={event=>setSynthetic(event.target.checked)}/>
             This request is fictional.
           </label>
-          <div className="flex flex-wrap gap-2">
-          <button disabled={busy || !synthetic || !request.trim()}
-            onClick={() => useRules("You chose local analysis. No text was sent for this review.")}
-            className="rounded-lg border border-teal-800 px-4 py-3 font-semibold text-teal-900 disabled:opacity-50">
-            Use rules only
-          </button>
-          <button disabled={busy || !synthetic || !request.trim()} onClick={analyse}
-            className="rounded-lg bg-teal-800 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? "Analysing…" : "Analyse request"}
-          </button>
+          <div className="modes">
+            <button disabled={busy || !synthetic || !request.trim()} onClick={analyse} className="primary">
+              {busy ? "Analysing…" : "Analyse request"}<Icon name="arrow"/>
+            </button>
+            <button disabled={busy || !synthetic || !request.trim()}
+              onClick={()=>useRules("You chose local analysis. No text was sent for this review.")}
+              className="secondary">Use rules only</button>
           </div>
-        </div>
-        <p className="mt-4 text-sm text-slate-600">Rules run in this tab. If Gemini fails, the review switches to rules automatically.</p>
-      </section>
+          <p id="notice" className="privacy"><Icon name="lock"/><span>AI analysis sends text to Google Gemini. Rules run in this tab and take over if AI fails. Never paste real client data.</span></p>
+          {busy && <p role="status" className="mt-3 text-sm">Waiting for Gemini. This can take up to a minute.</p>}
+        </section>
+      </div>
+      <footer className="entry-foot">Session only · Copy your work before refreshing.</footer>
     </main>
   );
 }
