@@ -60,3 +60,22 @@ assert.equal(currentAnswers([first]).find(a=>a.topic==="Number of products").val
 assert.equal(currentAnswers([{text:"different reply",answers:matches}]).length,0);
 assert.equal(matchReply(base,"Accepted when maybe ready",false).matches.length,0);
 console.log("Multiple replies, replacement, evidence and rollback passed");
+
+const firstList=outputs(updated,{},[],matches);
+const product=firstList.tasks.find(t=>t.text.includes("50 products"));
+assert.ok(product);
+const userList=outputs(updated,{[product.id]:"Check product count"},[product.id],matches);
+assert.match(userList.checklist,/\[x\] \[You added\] Check product count.*50 products/);
+const finalList=outputs(finalState,{},[],latest);
+assert.match(finalList.checklist,/75 products.*Reply 2/);
+assert.match(finalList.checklist,/Payment method · UPI.*Reply 1/);
+assert.match(finalList.checklist,/Order fulfilment · Pickup only/);
+assert.match(finalList.checklist,/Site structure · 5 pages/);
+assert.match(finalList.checklist,/Client supplies written content/);
+assert.match(finalList.checklist,/Check acceptance criteria/);
+assert.doesNotMatch(finalList.checklist,/50 products|blog|deadline|tomorrow|15 days|budget|hosting|modern/i);
+assert.equal(finalList.tasks.length,9);
+assert.equal(new Set(finalList.tasks.map(task=>task.id)).size,9);
+const positive=matchReply(base,"2A").matches;
+assert.match(outputs(applyReply(base,positive),{},[],positive).checklist,/need a blog/);
+console.log("Approved task checks passed");

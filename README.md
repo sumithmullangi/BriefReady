@@ -41,8 +41,12 @@ Run node tests/local-review.mjs. The browser tests also simulate rate limiting a
 
 ## Step 8 reply matching and language checks
 
-The Client reply tab runs in browser memory. Paste one fictional answer per line. It matches supported whole phrases to open topics. Only approved matches change readiness, remove resolved questions and appear in the brief as Client answered with the reply quote. Undo restores the original evidence. The original request is never overwritten. Approving a reply does not automatically add new checklist tasks. Check scope manually.
+The Client reply tab runs in browser memory. Paste one fictional answer per line. It matches supported whole phrases to open topics. Only approved matches change readiness, remove resolved questions and appear in the brief as Client answered with the reply quote. Undo restores the original evidence. The original request is never overwritten. Approved scope decisions update the checklist. Check the resulting scope manually.
 
 Use short codes such as 1A only for conflict options in the original, unedited question order. For subsequent conversations use full phrases. Select Keep approvals and add next reply to retain a message and start another. For a supported topic, approving a replacement updates the brief and preserves the earlier quote in history. Undo restores the previous answer. Reopen the previous reply from an empty reply box to work backwards. History is in memory only and clears on reload or return to input. Codex added multi-reply support and synthetic tests for approval, revision and undo. Matching is limited to common patterns and may miss complex or contradictory replies. Edited question messages are retained until restored.
 
 Codex helped implement and test English and Romanised Hindi phrases such as blog nahi chahiye, shayad, baad mein, 15 din mein and photos main dunga. This is partial coverage. Run node tests/replies.mjs for synthetic cases. In the rules-only store example, approving Launch in 15 days. No blog. 50 products. UPI. Pickup only. reduced eight blockers to three. This is a synthetic functional test, not a user study.
+
+## Step 10 checklist updates
+
+Approved replies add supported delivery tasks, client responsibilities and acceptance checks. Budget and deadline remain in the brief. A payment method replaces a generic online payment task. Replacing or undoing a reply resets the affected task and any custom wording on that task. Other checkmarks stay in place. Reply task edits apply only to the checklist and carry the You added label. Codex assisted with implementation and synthetic tests in tests/replies.mjs and tests/workspace.cjs.

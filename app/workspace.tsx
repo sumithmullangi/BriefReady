@@ -1,7 +1,7 @@
 "use client";
 
 import { applyReply, currentAnswers, matchReply, type Round } from "./replies";
-import { questions, outputs } from "./outputs";
+import { questions, outputs, replyTaskId } from "./outputs";
 import { assess } from "./rules";
 import { useMemo, useEffect, useRef, useState } from "react";
 import type { Review } from "./verify";
@@ -50,8 +50,19 @@ export default function Workspace({ source, review, notice, back }: Props) {
     resetCopy();
   }
   const assessment=applyReply(base,answers);
-  function changeApproval(topic:string) {
+  function resetRevisedTasks(topics:string[]) {
+    const affected=suggestions.matches.filter(m=>topics.includes(m.topic))
+      .map(m=>replyTaskId(base,m));
+    setChecked(old=>old.filter(id=>!affected.includes(id)));
+    setEdits(old=>{
+      const next={...old};
+      for (const id of affected) delete next[id];
+      return next;
+    });
     resetCopy();
+  }
+  function changeApproval(topic:string) {
+    resetRevisedTasks([topic]);
     setApproved(old=>old.includes(topic)?old.filter(t=>t!==topic):[...old,topic]);
   }
   const [checked, setChecked] = useState<number[]>([]);
@@ -95,13 +106,14 @@ export default function Workspace({ source, review, notice, back }: Props) {
 
   function save(id: number, text: string) {
     const updated = {...edits};
-    if (text === assessment.items[id].statement) delete updated[id];
+    const original=assessment.items[id]?.statement ?? docs.tasks.find(t=>t.id===id)?.original;
+    if (text === original) delete updated[id];
     else updated[id] = text;
     resetCopy(); setChecked(previous=>previous.filter(n=>n!==id));
     setEdits(updated);
     edit(null);
     filterBy("All");
-    select(id);
+    select(id<assessment.items.length?id:null);
     if (tab==="Review") setJump("card");
   }
   function leave() {
@@ -175,7 +187,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
         readOnly={incoming.length>0} onChange={e=>{setReply(e.target.value);setApproved([]);}}/>
       {incoming.length>0 && <div className="mt-3 flex flex-wrap items-center gap-4">
         <button className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white" onClick={nextReply}>Keep approvals and add next reply</button>
-        <button className={actions} onClick={()=>setApproved([])}>Undo this reply’s approvals</button>
+        <button className={actions} onClick={()=>{resetRevisedTasks(approved);setApproved([]);}}>Undo this reply’s approvals</button>
         {incoming.length<suggestions.matches.length && <p className="w-full text-sm">Only approved answers will carry forward.</p>}
       </div>}
       <p role="status" className="my-3 font-semibold">{answers.length} current answers · {base.blockers.length} → {assessment.blockers.length} open blockers</p>
@@ -219,7 +231,10 @@ export default function Workspace({ source, review, notice, back }: Props) {
         {client.remaining.length>0 && <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold">Follow-up questions ({client.remaining.length}) · outside this message</summary>
           {client.remaining.map(q=><p key={q} className="mt-2">{q}</p>)}</details>}
       </> : <>
-        <p className="mb-4 text-sm text-slate-600">Edits carry across the review, brief and checklist. Personal changes stay labelled “You added”.</p>
+        {tab==="Checklist" ? <div className="mb-4 text-sm text-slate-600">
+          <p>Approved scope changes update this list. Replacing an answer resets that task’s wording and completion. Reply task edits stay on this checklist.</p>
+          {docs.tasks.length>0 && <p className="mt-3 font-semibold text-teal-900" role="status">{docs.tasks.filter(t=>t.done).length} of {docs.tasks.length} complete</p>}
+        </div> : <p className="mb-4 text-sm text-slate-600">Personal changes stay labelled “You added”.</p>}
         {tab==="Brief" && docs.answerLines.map(line=><p key={line} className="mb-2 rounded-lg bg-teal-50 p-3 wrap-anywhere">{line}</p>)}
         {tab==="Checklist" && !docs.tasks.length && <p>No confirmed deliverables, features or responsibilities yet.</p>}
         {(tab==="Brief"?docs.rows:docs.tasks).map(row=><div key={row.id} className="flex items-start gap-3 border-t border-slate-200 py-4">
@@ -228,13 +243,14 @@ export default function Workspace({ source, review, notice, back }: Props) {
               resetCopy();setChecked(row.done?checked.filter(n=>n!==row.id):[...checked,row.id]);
             }}/>}
           <div className="min-w-0 flex-1 wrap-anywhere">
-            <span className="badge text-xs" data-status={items[row.id].status}>{row.label}</span>
+            <span className="badge text-xs" data-status={items[row.id]?.status ?? (row.changed?"You added":"Confirmed")}>{row.label}</span>
             {editing===row.id ? <form className="mt-2" onSubmit={e=>{e.preventDefault();if(value.trim())save(row.id,value.trim());}}>
               <textarea aria-label="Your wording" className="w-full rounded-lg border p-3" autoFocus value={value} onChange={e=>setValue(e.target.value)} />
               <button className={actions} disabled={!value.trim()}>Save</button>
               <button type="button" className={"ml-4 "+actions} onClick={()=>edit(null)}>Cancel</button>
             </form> : <p className={"mt-2 font-semibold "+(row.done && tab==="Checklist"?"line-through":"")}>{row.text}</p>}
-            {row.quote && (row.changed || row.quote!==row.text) && <p className="mt-1 text-sm text-slate-600">{row.changed?"Original context only · ":""}“{row.quote}”</p>}
+            {row.quote && (row.changed || row.quote!==row.text) && <p className="mt-1 text-sm text-slate-600">{row.changed?"Original context only · ":""}{row.origin && row.origin+" · "}“{row.quote}”</p>}
+            {row.origin && row.changed && editing===null && <button className={actions} onClick={()=>save(row.id,row.original)}>Restore approved wording</button>}
           </div>
           {editing===null && <button className={actions} aria-label={"Edit "+row.text} onClick={()=>{resetCopy();edit(row.id);setValue(row.text);}}>Edit</button>}
         </div>)}

@@ -33,7 +33,29 @@ export function questions(a:Assessment) {
   };
 }
 
-export function outputs(a:Assessment, edits:Record<number,string>, checked:number[], answers:import("./replies").Match[]=[]) {
+import type { Match } from "./replies";
+
+// Original row indexes never move during a review. Reserve a separate range
+// for the approved decisions so their edits cannot overwrite original evidence.
+export function replyTaskId(a:Assessment, answer:Match) {
+  return a.items.length + answer.ids[0];
+}
+
+function taskTitle(answer:Match) {
+  const topic=answer.conflict??answer.topic;
+  if (/deadline|budget|launch date|timeline/i.test(topic)) return null;
+  if (/acceptance|definition of done|sign.off/i.test(topic)) return "Check acceptance criteria";
+  if (/\b(no|not|without|skip|exclude|never|don['’]t|nahi|nahin|nhi|mat|maybe|perhaps|later|shayad)\b/i.test(answer.value)) return null;
+  if (/product count|number of products|catalogue size/i.test(topic)) return "Product catalogue";
+  if (/payment|gateway/i.test(topic)) return "Payment method";
+  if (/shipping|collection|delivery method/i.test(topic)) return "Order fulfilment";
+  if (/page count|pages and site structure/i.test(topic)) return "Site structure";
+  if (/written content|product text|content provider/i.test(topic)) return "Client supplies written content";
+  if (/blog|customer reviews?|booking|admin panel/i.test(topic)) return "Feature";
+  return null;
+}
+
+export function outputs(a:Assessment, edits:Record<number,string>, checked:number[], answers:Match[]=[]) {
   const rows=a.items.map((item,id)=>{
     const changed=!!edits[id];
     const label=changed?"You added":item.status==="Confirmed"?"Client said":
@@ -43,10 +65,24 @@ export function outputs(a:Assessment, edits:Record<number,string>, checked:numbe
       ? (changed?" · Original context only: ":" · ")+"“"+item.quote+"”":"";
     const line="["+label+"] "+text+evidence;
     const task=item.status==="Confirmed" && ["Deliverable","Feature","Responsibility"].includes(item.category);
-    return {id,label,text,line,task,quote:item.quote,changed,done:checked.includes(id)};
+    return {id,label,text,line,task,quote:item.quote,changed,done:checked.includes(id),original:item.statement,origin:""};
   }).filter(row=>row.changed || a.items[row.id].status!=="Earlier wording");
   const answerLines=answers.map(m=>"[Client answered] "+(m.conflict??m.topic)+" · "+m.value+" · Reply"+(m.round?" "+m.round:"")+" “"+m.quote+"”");
-  const tasks=rows.filter(row=>row.task);
+  const additions=answers.flatMap(answer=>{
+    const title=taskTitle(answer);
+    if (!title || !answer.ids.length) return [];
+    const id=replyTaskId(a,answer);
+    const original=title+" · "+answer.value;
+    const changed=!!edits[id];
+    const text=edits[id]||original;
+    const label=changed?"You added":"Client answered";
+    const origin=answer.round?"Reply "+answer.round:"Reply";
+    const line="["+label+"] "+text+" · "+(changed?"Original context only · ":"")+origin+" “"+answer.quote+"”";
+    return [{id,label,text,line,task:true,quote:answer.quote,changed,done:checked.includes(id),original,origin}];
+  });
+  const hasMethod=additions.some(t=>t.original.startsWith("Payment method · "));
+  const tasks=rows.filter(row=>row.task && !(hasMethod && !row.changed && /^online payments?(?: chahiye)?$/i.test(row.quote.trim())));
+  tasks.push(...additions);
   const brief=["Project brief",a.status,"",...answerLines,...rows.map(row=>row.line)];
   if(a.blockers.length) brief.push("","Open decisions",...a.blockers.map(b=>"- "+b));
   if(a.exclusions.length) brief.push("","Outside this quote until clarified",...a.exclusions.map(e=>"- "+e));
