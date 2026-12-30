@@ -45,7 +45,7 @@ export function outputs(a:Assessment, edits:Record<number,string>, checked:numbe
     const task=item.status==="Confirmed" && ["Deliverable","Feature","Responsibility"].includes(item.category);
     return {id,label,text,line,task,quote:item.quote,changed,done:checked.includes(id)};
   }).filter(row=>row.changed || a.items[row.id].status!=="Earlier wording");
-  const answerLines=answers.map(m=>"[Client answered] "+(m.conflict??m.topic)+" · "+m.value+" · Reply “"+m.quote+"”");
+  const answerLines=answers.map(m=>"[Client answered] "+(m.conflict??m.topic)+" · "+m.value+" · Reply"+(m.round?" "+m.round:"")+" “"+m.quote+"”");
   const tasks=rows.filter(row=>row.task);
   const brief=["Project brief",a.status,"",...answerLines,...rows.map(row=>row.line)];
   if(a.blockers.length) brief.push("","Open decisions",...a.blockers.map(b=>"- "+b));

@@ -1,8 +1,22 @@
 import type { assess } from "./rules";
 type Assessment = ReturnType<typeof assess>;
-export type Match = {topic:string; quote:string; value:string; ids:number[]; conflict?:string};
+export type Match = {topic:string; quote:string; value:string; ids:number[]; conflict?:string; round?:number};
+export type Round = {text:string; answers:Match[]};
+
+// A later approval replaces only its own topic. Undo exposes the previous answer.
+export function currentAnswers(rounds: Round[]) {
+  const latest = new Map<string,Match>();
+  rounds.forEach(({text,answers},index)=>{
+    for (const answer of answers) {
+      if (!answer.quote.trim() || !text.includes(answer.quote)) continue;
+      latest.set(answer.topic,{...answer,round:index+1});
+    }
+  });
+  return [...latest.values()];
+}
 
 const direct: [RegExp, RegExp][] = [
+  [/acceptance|definition of done|sign.off/i,/^(?:accepted when|done when|approve when|acceptance criteria:)\s+(?!.*\b(?:maybe|possibly|might|unsure|tbd|shayad|later|not sure)\b)[^?]{5,}$/i],
   [/deadline|launch date|timeline/i, /^(?:(?:launch|deliver|deadline|due)(?: is)?\s*)?(?:(?:in|within|by)\s*)?(?:tomorrow|kal tak|aaj tak|\d+\s*(?:days?|weeks?|din)(?: mein)?|\d{1,2} (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?: \d{4})?)$/i],
   [/blog/i,/^(?:(?:no|skip|include|add|need|exclude) (?:a )?blog|blog (?:nahi |nahin )?chahiye)$/i],
   [/product count|number of products|catalogue size/i,/^\d+\s*(?:products?|items?|skus?)(?: hain)?$/i],

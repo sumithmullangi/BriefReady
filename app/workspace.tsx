@@ -1,6 +1,6 @@
 "use client";
 
-import { applyReply, matchReply } from "./replies";
+import { applyReply, currentAnswers, matchReply, type Round } from "./replies";
 import { questions, outputs } from "./outputs";
 import { assess } from "./rules";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -22,10 +22,33 @@ export default function Workspace({ source, review, notice, back }: Props) {
   const base = useMemo(() => assess(source,review),[source,review]);
   const [tab, setTab] = useState("Review");
   const [message, setMessage] = useState<string|null>(null);
+  const [history,setHistory]=useState<Round[]>([]);
   const [reply,setReply]=useState("");
   const [approved,setApproved]=useState<string[]>([]);
-  const suggestions=useMemo(()=>matchReply(base,reply,message===null),[base,reply,message]);
-  const answers=suggestions.matches.filter(m=>approved.includes(m.topic));
+  const suggestions=useMemo(()=>matchReply(base,reply,message===null && !history.length),[base,reply,message,history.length]);
+  const incoming=suggestions.matches.filter(m=>approved.includes(m.topic));
+  const previous=currentAnswers(history);
+  const answers=currentAnswers([...history,{text:reply,answers:incoming}]);
+
+  function nextReply() {
+    if (!incoming.length) return;
+    setHistory(old=>[...old,{text:reply,answers:incoming}]);
+    setReply("");
+    setApproved([]);
+    resetCopy();
+  }
+  function reopenLast() {
+    const last=history.at(-1);
+    if(!last || reply.trim()) return;
+    if(message!==null && last.answers.some(m=>m.quote!==m.value)) {
+      if(!window.confirm("Reopening these numbered answers restores the original questions and clears your custom question text. Continue?")) return;
+      setMessage(null);
+    }
+    setReply(last.text);
+    setApproved(last.answers.map(m=>m.topic));
+    setHistory(old=>old.slice(0,-1));
+    resetCopy();
+  }
   const assessment=applyReply(base,answers);
   function changeApproval(topic:string) {
     resetCopy();
@@ -82,7 +105,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
     if (tab==="Review") setJump("card");
   }
   function leave() {
-    if ((reply || editing !== null || message !== null || checked.length || Object.keys(edits).length) &&
+    if ((history.length || reply || editing !== null || message !== null || checked.length || Object.keys(edits).length) &&
         !window.confirm("Return to the original request and discard your review edits?")) return;
     back();
     window.scrollTo(0,0);
@@ -132,17 +155,36 @@ export default function Workspace({ source, review, notice, back }: Props) {
           onClick={()=>switchTab(name)}>{name}</button>)}
     </nav>
     {tab==="Client reply" && <section className="panel">
-      <h2 className="text-xl font-semibold">Match a client reply</h2>
-      <p className="my-3 text-sm text-slate-600">Paste a fictional reply, one answer per line. Matching runs locally. Check each suggestion before approving it.</p>
+      <h2 className="text-xl font-semibold">Client reply {history.length+1}</h2>
+      {history.length>0 && <div className="mt-4 rounded-xl border border-teal-900/15 bg-teal-50/50 p-4">
+        <h3 className="font-semibold">Reply history</h3>
+        <p className="mb-3 text-sm text-slate-600">Kept in this tab until you refresh or return to input.</p>
+        {history.map((round,index)=><details key={index} className="border-t border-teal-900/10 py-2">
+          <summary className="cursor-pointer text-sm font-semibold">Reply {index+1} · {round.answers.length} approved</summary>
+          <p className="my-2 whitespace-pre-wrap wrap-anywhere text-sm">{round.text}</p>
+          {round.answers.map(m=><p key={m.topic} className="text-sm wrap-anywhere">
+            <strong>{answers.some(a=>a.topic===m.topic && a.round===index+1)?"Current":"Replaced"}</strong> · {m.conflict??m.topic} · {m.value}
+          </p>)}
+        </details>)}
+        {!reply.trim() && <button className={actions} onClick={reopenLast}>Reopen previous reply</button>}
+      </div>}
+      <p className="my-3 text-sm text-slate-600">Paste a fictional reply, one answer per line. Use full answers for follow-ups. Matching runs locally. Check each suggestion before approving it.</p>
       <textarea aria-label="Fictional client reply" rows={5} maxLength={3000}
         className="w-full rounded-xl border border-slate-300 p-4" value={reply}
         placeholder={"Launch in 15 days. No blog. 50 products. UPI. Pickup only."}
-        readOnly={answers.length>0} onChange={e=>{setReply(e.target.value);setApproved([]);}}/>
-      {answers.length>0 && <button className={actions} onClick={()=>setApproved([])}>Undo all approvals to edit reply</button>}
-      <p role="status" className="my-3 font-semibold">{answers.length} approved · {base.blockers.length} → {assessment.blockers.length} open blockers</p>
+        readOnly={incoming.length>0} onChange={e=>{setReply(e.target.value);setApproved([]);}}/>
+      {incoming.length>0 && <div className="mt-3 flex flex-wrap items-center gap-4">
+        <button className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white" onClick={nextReply}>Keep approvals and add next reply</button>
+        <button className={actions} onClick={()=>setApproved([])}>Undo this reply’s approvals</button>
+        {incoming.length<suggestions.matches.length && <p className="w-full text-sm">Only approved answers will carry forward.</p>}
+      </div>}
+      <p role="status" className="my-3 font-semibold">{answers.length} current answers · {base.blockers.length} → {assessment.blockers.length} open blockers</p>
       {suggestions.matches.map(m=><div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4" key={m.topic}>
         <div className="min-w-0 wrap-anywhere">
           <p className="text-sm text-slate-600">{m.topic}</p>
+          {previous.filter(a=>a.topic===m.topic).map(a=><p key={a.topic} className="text-sm text-amber-900">
+            {approved.includes(m.topic)?"Replaced":"Would replace"} reply {a.round} · “{a.value}”
+          </p>)}
           <p className="font-semibold">{m.value}</p>
           <p className="text-sm">Reply quote · “{m.quote}”</p>
         </div>
@@ -150,7 +192,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
           {approved.includes(m.topic)?"Undo":"Approve"}</button>
       </div>)}
       {suggestions.unmatched.length>0 && <p className="rounded-lg bg-amber-50 p-3 text-sm wrap-anywhere">Unmatched or conflicting answers stay open · {suggestions.unmatched.join(" · ")}</p>}
-      {message===null && base.conflicts.length>0 && <details className="mt-4 text-sm">
+      {!history.length && message===null && base.conflicts.length>0 && <details className="mt-4 text-sm">
         <summary className="cursor-pointer font-semibold">Original conflict options for short replies</summary>
         <p>Use codes such as 1A only for the original question order. Use full answers for follow-ups.</p>
         {base.conflicts.slice(0,8).map((c,i)=><p key={c.title}>{c.title} · {c.evidence.map((e,j)=>(i+1)+String.fromCharCode(65+j)+" “"+e.quote+"”").join(" · ")}</p>)}
@@ -168,10 +210,10 @@ export default function Workspace({ source, review, notice, back }: Props) {
       </label>}
       {tab==="Questions" ? <>
         <p className="my-3 text-sm text-slate-600">Conflicts and blockers come first. Edit the message before copying. Nothing is sent automatically.</p>
-        <textarea readOnly={answers.some(m=>m.quote!==m.value)} aria-label="Client message" rows={16} className="w-full rounded-xl border border-slate-300 p-4 leading-7"
+        <textarea readOnly={incoming.some(m=>m.quote!==m.value)} aria-label="Client message" rows={16} className="w-full rounded-xl border border-slate-300 p-4 leading-7"
           value={message ?? client.message} placeholder="No questions generated. Add a message if needed."
           onChange={e=>{resetCopy();setMessage(e.target.value);}} />
-        {answers.some(m=>m.quote!==m.value) && <p>Undo short reply approvals before editing question wording.</p>}
+        {incoming.some(m=>m.quote!==m.value) && <p>Undo short reply approvals before editing question wording.</p>}
         {message!==null && answers.length>0 && <p>Custom message retained. Restore suggestions to remove resolved questions.</p>}
         {message!==null && <button className={actions} onClick={()=>{resetCopy();setMessage(null);}}>Restore suggested message</button>}
         {client.remaining.length>0 && <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold">Follow-up questions ({client.remaining.length}) · outside this message</summary>

@@ -112,6 +112,28 @@ const assert=require("node:assert/strict");
  await page.getByRole("button",{name:"Undo",exact:true}).click();
  assert.equal(await page.getByLabel("Readiness").innerText(),before);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await pending.last().click();
+ await page.getByText("Keep approvals and add next reply").click();
+ await page.getByText("Client reply 2",{exact:true}).waitFor();
+ const input=page.getByLabel("Fictional client reply");
+ await input.fill("75 products.");
+ await page.getByText(/Would replace reply 1/).waitFor();
+ await tab("Brief");
+ await page.getByText(/Reply 1 “50 products”/).waitFor();
+ await tab("Client reply");
+ await pending.first().click();
+ await tab("Brief");
+ await page.getByText(/Reply 2 “75 products”/).waitFor();
+ assert.equal(await page.getByText(/50 products/).count(),0);
+ await tab("Client reply");
+ await page.getByRole("button",{name:"Undo",exact:true}).click();
+ await tab("Brief");
+ await page.getByText(/Reply 1 “50 products”/).waitFor();
+ await tab("Client reply");
+ await input.fill("");
+ await page.getByText("Reopen previous reply").click();
+ assert.match(await input.inputValue(),/50 products/);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log(width,"passed"); await page.close();
  }
  } finally {await browser.close()}

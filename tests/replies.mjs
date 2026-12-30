@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {localReview} from "../app/local-review.ts";
 import {assess} from "../app/rules.ts";
-import {matchReply,applyReply} from "../app/replies.ts";
+import {matchReply,applyReply,currentAnswers} from "../app/replies.ts";
 import {outputs,questions} from "../app/outputs.ts";
 
 const review=text=>assess(text,localReview(text));
@@ -42,3 +42,21 @@ assert.equal(review("15 din mein launch. Launch in 15 days.").conflicts.length,0
 assert.ok(review("No blog but online payments required.").items.some(i=>i.quote==="online payments"&&i.status==="Confirmed"));
 assert.equal(review("Blog is required. Blog is not required.").conflicts.length,1);
 console.log("Reply, approval, mixed-language, context and conflict tests passed");
+
+const first={text:reply,answers:matches};
+const followUp="75 products. 5 pages. I will provide the text. Accepted when checkout works on mobile.";
+const second={text:followUp,answers:matchReply(base,followUp,false).matches};
+assert.equal(second.answers.length,4);
+const latest=currentAnswers([first,second]);
+assert.equal(latest.length,8);
+const finalState=applyReply(base,latest);
+assert.equal(finalState.blockers.length,0);
+assert.equal(finalState.status,"Ready to quote with stated exclusions");
+const copied=outputs(finalState,{},[],latest).brief;
+assert.match(copied,/Reply 2 “75 products”/);
+assert.match(copied,/Reply 1 “UPI”/);
+assert.doesNotMatch(copied,/50 products/);
+assert.equal(currentAnswers([first]).find(a=>a.topic==="Number of products").value,"50 products");
+assert.equal(currentAnswers([{text:"different reply",answers:matches}]).length,0);
+assert.equal(matchReply(base,"Accepted when maybe ready",false).matches.length,0);
+console.log("Multiple replies, replacement, evidence and rollback passed");
