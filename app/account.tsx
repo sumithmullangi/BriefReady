@@ -70,7 +70,13 @@ export default function Account(){
       }
     } catch(error){
       const status=(error as {status?:number})?.status;
-      setInfo(status===429?"Too many attempts. Try again later.":mode==="login"?"Check your sign-in details and email confirmation.":"Could not complete this request. Please try again.");
+      if (!status || status>=500) {
+        setInfo("Cannot reach the sign-in service. Check your network or continue as a guest.");
+      } else if (status===429) {
+        setInfo("Too many attempts. Try again later.");
+      } else {
+        setInfo(mode==="login"?"Check your sign-in details and email confirmation.":"Could not complete this request. Please try again.");
+      }
     } finally {setBusy(false);}
   }
   async function google(){
