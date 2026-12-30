@@ -2,6 +2,7 @@ import "./globals.css";
 import type { ReactNode } from "react";
 
 export const metadata = {
+  referrer: "no-referrer",
   title: "BriefReady | Project brief review",
   description: "Review a project request before you quote.",
 };

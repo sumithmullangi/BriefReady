@@ -36,18 +36,44 @@ function reply(body: Review | { error: string }, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+const maxBytes=40000;
+async function readInput(request:Request){
+  if(Number(request.headers.get("content-length"))>maxBytes)return "large";
+  const reader=request.body?.getReader();
+  if(!reader)return null;
+  const decoder=new TextDecoder("utf-8",{fatal:true});
+  let raw="",size=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>maxBytes){
+        void reader.cancel().catch(()=>{});
+        return "large";
+      }
+      raw+=decoder.decode(value,{stream:true});
+    }
+    return input.safeParse(JSON.parse(raw+decoder.decode()));
+  }catch{return null;}
+  finally{reader.releaseLock();}
+}
+
 let nextCall = 0;
 export async function POST(request: Request) {
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+  const site=request.headers.get("sec-fetch-site");
+  if(site && site!=="same-origin" && site!=="none")
+    return reply({error:"Use BriefReady to submit this request."},403);
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
     return reply({error: "Expected JSON."}, 415);
-  if (Number(request.headers.get("content-length")) > 40000)
+  const parsed=await readInput(request);
+  if (parsed==="large")
     return reply({error: "Request too large."}, 413);
-  const parsed = input.safeParse(await request.json().catch(() => null));
-  if (!parsed.success)
+  if (!parsed?.success)
     return reply({error: "Use a synthetic request of 1–6000 characters and confirm the checkbox."}, 400);
 
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return reply({error: "Add GEMINI_API_KEY to .env.local and restart the server."}, 503);
+  if (!key) return reply({error: "AI analysis is unavailable. Use local rules."}, 503);
   if (Date.now() < nextCall) return reply({error: "Wait a few seconds before retrying."}, 429);
   nextCall = Date.now() + 5000;
 

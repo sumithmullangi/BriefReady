@@ -20,11 +20,13 @@ export default function Home() {
 
   const [owner,setOwner]=useState("");
   const lastOwner=useRef("");
+  const pending=useRef<AbortController|null>(null);
   const [project,setProject]=useState<Project>();
   useEffect(()=>{
     const sub=connect()?.auth.onAuthStateChange((_,session)=>{
       const id=session?.user.id??"";
       if(lastOwner.current && lastOwner.current!==id){
+        pending.current?.abort();
         setProject(undefined);
         setDraft(undefined);
         setRequest("");
@@ -34,7 +36,7 @@ export default function Home() {
       lastOwner.current=id;
       setOwner(id);
     });
-    return ()=>sub?.data.subscription.unsubscribe();
+    return ()=>{pending.current?.abort();sub?.data.subscription.unsubscribe();};
   },[]);
   function open(saved:Project){
     if(request.trim() && !window.confirm("Replace the current input with this saved project?")) return;
@@ -58,23 +60,27 @@ export default function Home() {
   }
 
   async function analyse() {
+    const controller=new AbortController();
+    pending.current=controller;
     setBusy(true);
     setNotice("");
     setDraft(undefined);
     try {
       const response = await fetch("/api/analyse", {
-        signal: AbortSignal.timeout(65000),
+        signal: AbortSignal.any([controller.signal,AbortSignal.timeout(65000)]),
         method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({ text: request, synthetic }),
       });
       const data = await response.json();
+      if(controller.signal.aborted)return;
       if (response.ok && Array.isArray(data?.items) && data.items.length) setDraft(data);
       else useRules(response.status===429 ? "Request limit reached." :
         response.ok ? "No usable AI results." : response.status===502 && typeof data?.error==="string" ?
           data.error : "AI analysis unavailable.");
     } catch {
-      useRules("The AI request failed or timed out.");
+      if(!controller.signal.aborted)useRules("The AI request failed or timed out.");
     } finally {
+      pending.current=null;
       setBusy(false);
     }
   }

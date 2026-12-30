@@ -205,10 +205,27 @@ const assert=require("node:assert/strict");
  assert.equal(project,null);
  await click("Close");
  console.log("Simulated consent, save, restore, task, reply, revision conflict and delete passed");
+ let release;
+ const delayed=new Promise(resolve=>{release=resolve;});
+ await page.route("**/api/analyse",async route=>{
+   await delayed;
+   await route.fulfill({status:429,json:{error:"quota"}}).catch(()=>{});
+ });
+ await page.locator("#request").fill("Private fictional store");
+ await page.getByRole("checkbox").check();
+ const started=page.waitForRequest("**/api/analyse");
+ await click("Analyse request");
+ await started;
  await click("Profile");
  await page.getByText("demo@example.test").waitFor();
  await click("Sign out");
  await page.getByRole("button",{name:"Sign in",exact:true}).waitFor();
+ release();
+ await page.waitForLoadState("networkidle");
+ await page.locator("#request:enabled").waitFor();
+ assert.equal(await page.locator("#request").inputValue(),"");
+ assert.equal(await page.getByText("Request review").count(),0);
+ console.log("Sign-out cleared input and prevented a late review from appearing");
  for(const action of ["signup","recover","token","logout"]) assert.ok(calls.includes(action),action);
  console.log("Simulated account flows passed");
  } finally {await browser.close()}
