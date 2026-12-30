@@ -38,3 +38,11 @@ Run node tests/outputs.mjs. The workspace tests use a simulated clipboard to tes
 Codex added app/local-review.ts, input controls, the limited-mode notice and tests. Use rules only runs in the loaded browser tab without calling the analysis API. Analyse request tries Gemini first and falls back locally on quota, timeout, unavailable service or unusable output. A failed AI request may already have reached Google. Both paths use the same verifier, assessment and editable outputs. Basic English patterns cover common web requests, dates and amounts. They can miss details. Loading the site still requires access to its server.
 
 Run node tests/local-review.mjs. The browser tests also simulate rate limiting and lost connectivity, check zero analysis calls for manual local mode and check marked task copying with a simulated clipboard and manual copy fallback.
+
+## Step 8 reply matching and language checks
+
+The Client reply tab runs in browser memory. Paste one fictional answer per line. It matches supported whole phrases to open topics. Only approved matches change readiness, remove resolved questions and appear in the brief as Client answered with the reply quote. Undo restores the original evidence. The original request is never overwritten. Approving a reply does not automatically add new checklist tasks. Check scope manually.
+
+Use short codes such as 1A only for conflict options in the original, unedited question order. For subsequent conversations use full phrases. This prototype handles one reply at a time. Undo approvals to revise it. Matching is limited to common patterns and may miss complex or contradictory replies. Edited question messages are retained until restored.
+
+Codex helped implement and test English and Romanised Hindi phrases such as blog nahi chahiye, shayad, baad mein, 15 din mein and photos main dunga. This is partial coverage. Run node tests/replies.mjs for synthetic cases. In the rules-only store example, approving Launch in 15 days. No blog. 50 products. UPI. Pickup only. reduced eight blockers to three. This is a synthetic functional test, not a user study.

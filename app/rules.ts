@@ -15,14 +15,16 @@ function findConflicts(source:string) {
     }
     if (choices.size > 1) conflicts.push({title,evidence:[...choices.values()]});
   }
-  compare("Deadline", /\b(?:within|in|by|deadline(?: is)?|launch(?: it)?|complete(?:d)?|due)\s*:?\s*((?:\d+\s*(?:days?|weeks?|months?))|tomorrow|today|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\b/gi,
-    m=>m[1].toLowerCase().replace(/\s/g,"").replace(/^(\d+)weeks?$/,(_,n)=>Number(n)*7+"days").replace(/days?$/,"days"));
+  compare("Deadline", /\b(?:(\d+\s+din(?:on)?\s+(?:mein|me|ke andar)|kal tak|aaj tak)|(?:within|in|by|deadline(?: is)?|launch(?: it)?|complete(?:d)?|due)\s*:?\s*((?:\d+\s*(?:days?|weeks?|months?))|tomorrow|today|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*))\b/gi,
+    m=>(m[1]??m[2]).toLowerCase().replace(/\s/g,"").replace(/din(?:on)?(?:mein|me|keandar)$/,"days").replace("kaltak","tomorrow").replace("aajtak","today").replace(/^(\d+)weeks?$/,(_,n)=>Number(n)*7+"days").replace(/days?$/,"days"));
   compare("Budget",/\bbudget\s*(?:is|of|=|:)?\s*((?:₹|\$|inr|rs\.?)?\s*\d[\d,]*(?:\.\d+)?k?)/gi,
     m=>m[1].toLowerCase().replace(/[,\s]/g,"").replace(/^(₹|rs\.?|inr)/,"").replace(/k$/,"000"));
   compare("Page count",/\b(\d+)[ -]+pages?\b/gi,m=>m[1]);
   for (const feature of ["blog","online payments?","customer reviews?","admin panel","booking"]) {
     const pattern = new RegExp("\\b(no|without|exclude|skip|don['’]t need|do not need|do not want|need|want|add|include|support|require|enable)\\s+(?:an?\\s+)?("+feature+")\\b","gi");
-    compare(feature.replace("?",""),pattern,m=>/^(no|without|exclude|skip|don|do not)/i.test(m[1])?"out":"in");
+    const suffix="\\b(?:"+feature+")\\s+(?:(?:nahi|nahin|nhi)\\s+)?(?:chahiye|chaiye|chaahiye|(?:is )?(?:not )?(?:needed|required))\\b";
+    const both=new RegExp(suffix+"|"+pattern.source+"(?!\\s+(?:nahi|nahin|nhi|is not|not)\\b)","gi");
+    compare(feature.replace("?",""),both,m=>/\b(no|without|exclude|skip|don|do not|not|nahi|nahin|nhi)\b/i.test(m[0])?"out":"in");
   }
   return conflicts;
 }
@@ -65,7 +67,7 @@ export function assess(source:string, review:Review) {
   for (const conflict of conflicts)
     for (const span of conflict.evidence) flag(span,conflict.title,"Possible conflict",true);
   const seen = new Set<string>();
-  for (const match of source.matchAll(/\b(modern|asap|quickly|simple|premium|soon|urgent|user-friendly|affordable)\b/gi)) {
+  for (const match of source.matchAll(/\b(modern|asap|quickly|simple|premium|soon|urgent|jaldi|user-friendly|affordable)\b/gi)) {
     const quote=match[0], start=match.index!;
     if (seen.has(quote.toLowerCase())) continue;
     seen.add(quote.toLowerCase());
@@ -83,7 +85,7 @@ export function assess(source:string, review:Review) {
   const store=/\b(e-?commerce|online (store|shop)|shopping (site|website)|webshop)\b/i.test(source);
   need("Project deliverable",/deliverable|project type/i,items.some(i=>i.status==="Confirmed" && i.category==="Deliverable"));
   need("Scope and features",/scope|features|pages/i,items.some(i=>i.status==="Confirmed" && i.category==="Feature") || /\b(?:\d+|one|single)[ -]pages?\b/i.test(confirmed));
-  if (!disputedDate) need("Completion deadline",/deadline|launch date|timeline/i,items.some(i=>i.category==="Date" && i.status==="Confirmed" && /\d|tomorrow|today|mon|tue|wed|thu|fri|sat|sun/i.test(i.quote)) || /\bwithin \d+ (days?|weeks?|months?)\b/i.test(confirmed));
+  if (!disputedDate) need("Completion deadline",/deadline|launch date|timeline/i,items.some(i=>i.category==="Date" && i.status==="Confirmed" && /\d|tomorrow|today|kal tak|aaj tak|mon|tue|wed|thu|fri|sat|sun/i.test(i.quote)) || /\bwithin \d+ (days?|weeks?|months?)\b/i.test(confirmed));
   need("Acceptance criteria",/acceptance|definition of done|sign.off/i,/\b(acceptance|accepted when|done when|complete when|sign.off|approved when)\b/i.test(confirmed));
   if (web) {
     need("Pages and site structure",/page|site structure/i,/\b((?:\d+|one|single)[ -]pages?|landing page|pages? include|pages?:)\b/i.test(confirmed));
@@ -107,5 +109,3 @@ export function assess(source:string, review:Review) {
   return {items,conflicts,blockers:[...new Set(blockers)],exclusions:[...new Set(exclusions)],
     status:blockers.length?"Not ready to quote":exclusions.length?"Ready to quote with stated exclusions":"Ready to start"};
 }
-
-

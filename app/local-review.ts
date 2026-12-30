@@ -2,6 +2,8 @@ import { verify } from "./verify.ts";
 
 // Only propose literal spans. The same verifier and assessment run in both modes.
 const patterns: [string,RegExp][] = [
+  ["Date", /\b(?:\d+\s+din(?:on)?\s+(?:mein|me|ke andar)|kal tak|aaj tak)\b/gi],
+  ["Responsibility", /\b(?:(?:product )?(?:photos|images|text|content) (?:main|mai|hum) (?:dunga|dungi|denge|bhejunga|bhejungi)|(?:main|mai|hum) (?:product )?(?:photos|images|text|content) (?:dunga|dungi|denge))\b/gi],
   ["Deliverable", /\b(?:e-?commerce (?:website|site|app|store)|shopping website|online (?:store|shop)|landing page|website|web app|mobile app|logo|brochure|poster|dashboard)\b/gi],
   ["Feature", /\b(?:online payments?|mobile support|mobile[- ]friendly|work on mobile|responsive design|customer reviews?|blog|booking|admin panel|shopping cart|checkout|contact form|order tracking|product catalogue|UPI|Razorpay|Stripe|cash on delivery|free shipping|pickup|collection only)\b/gi],
   ["Feature", /\b(?:\d+|one|single)[ -](?:pages?|products?|items?|SKUs?)\b/gi],
@@ -17,20 +19,22 @@ export function localReview(source:string) {
     for (const match of source.matchAll(pattern)) {
       const before=source.slice(0,match.index);
       const negative=before.match(/\b(?:no|without|exclude|skip|(?:do not|don['’]t) (?:need|want)) (?:an? )?$/i);
-      const uncertain=before.match(/\b(?:maybe|perhaps|might|possibly)\b[^.!?;\n]{0,50}$/i);
+      const uncertain=before.match(/\b(?:maybe|perhaps|might|possibly|shayad|shaayad)\b[^.!?;\n]{0,50}$/i);
       const repeated=source.indexOf(match[0])!==source.lastIndexOf(match[0]);
       const positive=repeated && category==="Feature"
         ? before.match(/\b(?:need|want|include|add|enable|support|require) (?:an? )?$/i) : null;
-      const quote=(uncertain?.[0] ?? negative?.[0] ?? positive?.[0] ?? "")+match[0];
+      const tail=source.slice(match.index!+match[0].length);
+      const suffix=category==="Feature" ? tail.match(/^\s+(?:(?:nahi|nahin|nhi)(?:\s+(?:chahiye|chaiye|chaahiye|hona|karna))?|mat (?:rakho|lagao)|(?:is )?not (?:needed|required)|chahiye|chaiye|chaahiye)\b/i)?.[0] : "";
+      const quote=(uncertain?.[0] ?? negative?.[0] ?? positive?.[0] ?? "")+match[0]+(suffix??"");
+      const excluded=negative || /\b(nahi|nahin|nhi|mat|not)\b/i.test(suffix??"");
       if (seen.has(quote)) continue;
       seen.add(quote);
       const context=before.split(/[.!?;\n]/).at(-1) ?? "";
       const questionable=uncertain || /\b(?:could|might|optional|consider|example|such as|like|existing|already have|if)\b/i.test(context)
         || /^[^.!?;\n]*\?/.test(source.slice(match.index!+match[0].length));
       proposals.push({category,statement:quote,quote,
-        status:questionable?"Unclear":negative?"Excluded":"Candidate"});
+        status:questionable?"Unclear":excluded?"Excluded":"Candidate"});
     }
   }
   return verify(source,proposals);
 }
-

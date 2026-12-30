@@ -23,6 +23,7 @@ const instruction = [
   "Return 1 to 40 concise items, one per decision. Candidate means explicitly requested.",
   "Use Excluded for negation, Unclear for vague, tentative or conflicting details.",
   "Separate the concrete deliverable (e-commerce website) from vague adjectives (modern). Quote each separately. Extract ASAP separately from specific dates.",
+  "Read Hindi-English requests in Latin script. Keep quotes verbatim in the original language. Treat nahi chahiye as exclusion and shayad or baad mein as tentative.",
   "Preserve uncertainty and negation. Never invent commitments, dates or currency.",
   "For Missing, name a relevant unanswered decision and use an empty quote.",
   "Otherwise copy one contiguous exact quote including qualifiers, without ellipses.",
@@ -82,5 +83,3 @@ export async function POST(request: Request) {
     return reply({error: signal.aborted ? "Gemini timed out. Please retry." : "Could not read a valid Gemini response. Please retry."}, 502);
   }
 }
-
-

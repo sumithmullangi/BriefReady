@@ -1,5 +1,6 @@
 "use client";
 
+import { applyReply, matchReply } from "./replies";
 import { questions, outputs } from "./outputs";
 import { assess } from "./rules";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -7,7 +8,7 @@ import type { Review } from "./verify";
 
 type Props = { source: string; review: Review; notice: string; back: () => void };
 const symbols: Record<string,string> = {
-  Confirmed: "✓", Unclear: "?", Missing: "…", Excluded: "−", "You added": "✎",
+  "Earlier wording": "↶", Confirmed: "✓", Unclear: "?", Missing: "…", Excluded: "−", "You added": "✎",
 };
 
 export default function Workspace({ source, review, notice, back }: Props) {
@@ -18,14 +19,23 @@ export default function Workspace({ source, review, notice, back }: Props) {
   const [filter, filterBy] = useState("All");
   const [jump, setJump] = useState<"source" | "card" | null>(null);
   const mark = useRef<HTMLElement>(null);
-  const assessment = useMemo(() => assess(source,review),[source,review]);
+  const base = useMemo(() => assess(source,review),[source,review]);
   const [tab, setTab] = useState("Review");
   const [message, setMessage] = useState<string|null>(null);
+  const [reply,setReply]=useState("");
+  const [approved,setApproved]=useState<string[]>([]);
+  const suggestions=useMemo(()=>matchReply(base,reply,message===null),[base,reply,message]);
+  const answers=suggestions.matches.filter(m=>approved.includes(m.topic));
+  const assessment=applyReply(base,answers);
+  function changeApproval(topic:string) {
+    resetCopy();
+    setApproved(old=>old.includes(topic)?old.filter(t=>t!==topic):[...old,topic]);
+  }
   const [checked, setChecked] = useState<number[]>([]);
   const [copied, setCopied] = useState("");
   const [fallback, setFallback] = useState("");
   const client = questions(assessment);
-  const docs = outputs(assessment, edits, checked);
+  const docs = outputs(assessment, edits, checked, answers);
   const copyText = tab==="Questions" ? message ?? client.message :
     tab==="Brief" ? docs.brief : docs.tasks.length ? docs.checklist : "";
   function resetCopy() { setCopied(""); setFallback(""); }
@@ -72,7 +82,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
     if (tab==="Review") setJump("card");
   }
   function leave() {
-    if ((editing !== null || message !== null || checked.length || Object.keys(edits).length) &&
+    if ((reply || editing !== null || message !== null || checked.length || Object.keys(edits).length) &&
         !window.confirm("Return to the original request and discard your review edits?")) return;
     back();
     window.scrollTo(0,0);
@@ -87,7 +97,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
     <h1 className="mt-8 text-3xl font-semibold tracking-tight sm:text-4xl">Request review</h1>
     {notice && <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
       <strong className="block text-base">Rules-only review</strong>
-      {notice} Basic English patterns can miss requirements. Check the original before copying.
+      {notice} Basic English and Hindi-English patterns can miss requirements. Check the original before copying.
     </div>}
     <p className="mt-2 text-slate-600">Select a quote to find it in the request. Check the meaning before you use it.</p>
     <section aria-label="Readiness" className="panel mt-5">
@@ -95,7 +105,7 @@ export default function Workspace({ source, review, notice, back }: Props) {
         <h2 className="text-xl font-semibold">{assessment.status}</h2>
         <span className="text-sm font-semibold">{assessment.blockers.length} open blockers</span>
       </div>
-      <p className="mt-1 text-sm text-slate-600">Based on the original request. Personal edits do not resolve client decisions.</p>
+      <p className="mt-1 text-sm text-slate-600">Based on the request and approved replies. Personal edits do not resolve client decisions.</p>
       {assessment.conflicts.map(conflict => <div key={conflict.title} className="mt-4 rounded-xl bg-orange-50 p-4 text-orange-950">
         <h3 className="font-semibold">Possible conflict · {conflict.title}</h3>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -116,12 +126,37 @@ export default function Workspace({ source, review, notice, back }: Props) {
       </p>}
     </section>
     <nav className="my-5 flex flex-wrap gap-1 rounded-xl border border-teal-900/15 bg-white p-1.5" aria-label="Review and outputs">
-      {["Review","Questions","Brief","Checklist"].map(name=>
+      {["Review","Questions","Client reply","Brief","Checklist"].map(name=>
         <button key={name} aria-pressed={tab===name} disabled={editing!==null}
           className={"flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold "+(tab===name?"bg-teal-800 text-white":"hover:bg-teal-50")}
           onClick={()=>switchTab(name)}>{name}</button>)}
     </nav>
-    {tab!=="Review" ? <section className="panel">
+    {tab==="Client reply" && <section className="panel">
+      <h2 className="text-xl font-semibold">Match a client reply</h2>
+      <p className="my-3 text-sm text-slate-600">Paste a fictional reply, one answer per line. Matching runs locally. Check each suggestion before approving it.</p>
+      <textarea aria-label="Fictional client reply" rows={5} maxLength={3000}
+        className="w-full rounded-xl border border-slate-300 p-4" value={reply}
+        placeholder={"Launch in 15 days. No blog. 50 products. UPI. Pickup only."}
+        readOnly={answers.length>0} onChange={e=>{setReply(e.target.value);setApproved([]);}}/>
+      {answers.length>0 && <button className={actions} onClick={()=>setApproved([])}>Undo all approvals to edit reply</button>}
+      <p role="status" className="my-3 font-semibold">{answers.length} approved · {base.blockers.length} → {assessment.blockers.length} open blockers</p>
+      {suggestions.matches.map(m=><div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4" key={m.topic}>
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-sm text-slate-600">{m.topic}</p>
+          <p className="font-semibold">{m.value}</p>
+          <p className="text-sm">Reply quote · “{m.quote}”</p>
+        </div>
+        <button className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white" onClick={()=>changeApproval(m.topic)}>
+          {approved.includes(m.topic)?"Undo":"Approve"}</button>
+      </div>)}
+      {suggestions.unmatched.length>0 && <p className="rounded-lg bg-amber-50 p-3 text-sm wrap-anywhere">Unmatched or conflicting answers stay open · {suggestions.unmatched.join(" · ")}</p>}
+      {message===null && base.conflicts.length>0 && <details className="mt-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Original conflict options for short replies</summary>
+        <p>Use codes such as 1A only for the original question order. Use full answers for follow-ups.</p>
+        {base.conflicts.slice(0,8).map((c,i)=><p key={c.title}>{c.title} · {c.evidence.map((e,j)=>(i+1)+String.fromCharCode(65+j)+" “"+e.quote+"”").join(" · ")}</p>)}
+      </details>}
+    </section>}
+    {tab==="Client reply" ? null : tab!=="Review" ? <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">{tab==="Questions"?"Client questions":tab==="Brief"?"Project brief":"Deliverables checklist"}</h2>
         <button onClick={copy} disabled={!copyText.trim() || editing!==null}
@@ -133,14 +168,17 @@ export default function Workspace({ source, review, notice, back }: Props) {
       </label>}
       {tab==="Questions" ? <>
         <p className="my-3 text-sm text-slate-600">Conflicts and blockers come first. Edit the message before copying. Nothing is sent automatically.</p>
-        <textarea aria-label="Client message" rows={16} className="w-full rounded-xl border border-slate-300 p-4 leading-7"
+        <textarea readOnly={answers.some(m=>m.quote!==m.value)} aria-label="Client message" rows={16} className="w-full rounded-xl border border-slate-300 p-4 leading-7"
           value={message ?? client.message} placeholder="No questions generated. Add a message if needed."
           onChange={e=>{resetCopy();setMessage(e.target.value);}} />
+        {answers.some(m=>m.quote!==m.value) && <p>Undo short reply approvals before editing question wording.</p>}
+        {message!==null && answers.length>0 && <p>Custom message retained. Restore suggestions to remove resolved questions.</p>}
         {message!==null && <button className={actions} onClick={()=>{resetCopy();setMessage(null);}}>Restore suggested message</button>}
         {client.remaining.length>0 && <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold">Follow-up questions ({client.remaining.length}) · outside this message</summary>
           {client.remaining.map(q=><p key={q} className="mt-2">{q}</p>)}</details>}
       </> : <>
         <p className="mb-4 text-sm text-slate-600">Edits carry across the review, brief and checklist. Personal changes stay labelled “You added”.</p>
+        {tab==="Brief" && docs.answerLines.map(line=><p key={line} className="mb-2 rounded-lg bg-teal-50 p-3 wrap-anywhere">{line}</p>)}
         {tab==="Checklist" && !docs.tasks.length && <p>No confirmed deliverables, features or responsibilities yet.</p>}
         {(tab==="Brief"?docs.rows:docs.tasks).map(row=><div key={row.id} className="flex items-start gap-3 border-t border-slate-200 py-4">
           {tab==="Checklist" && <input type="checkbox" className="mt-1 size-5 shrink-0 accent-teal-800"
@@ -228,5 +266,3 @@ export default function Workspace({ source, review, notice, back }: Props) {
     </>}
   </main>;
 }
-
-

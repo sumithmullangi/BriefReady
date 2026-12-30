@@ -5,9 +5,9 @@ type Proposal = {
   quote: string;
 };
 
-const vague = /\b(modern|simple|quickly|asap|premium|soon|urgent)\b/i;
-const tentative = /\b(maybe|possibly|might|perhaps|optional|later|if possible|not sure)\b/i;
-const negative = /\b(no|never|not|without|exclude|skip|avoid|don['’]t|doesn['’]t|won['’]t|can['’]t)\b/i;
+const vague = /\b(modern|simple|quickly|asap|premium|soon|urgent|jaldi|jaldi se)\b/i;
+const tentative = /\b(maybe|possibly|might|perhaps|optional|later|if possible|not sure|may want|may need|may add|thinking about|possibly|considering|shayad|shaayad|baad me(?:in)?|ho sakta hai|dekhte hain|agar)\b/i;
+const negative = /\b(no|never|not|nahi|nahin|nhi|mat|without|exclude|skip|avoid|don['’]t|doesn['’]t|won['’]t|can['’]t)\b/i;
 const word = /[\p{L}\p{N}\p{M}]/u;
 
 function check(source: string, item: Proposal) {
@@ -30,9 +30,12 @@ function check(source: string, item: Proposal) {
     return {...unclear("Repeated phrase. Check each occurrence."), start: null, end: null};
   const before = source.slice(0,start).split(/[.!?;\n]/).at(-1) ?? "";
   const after = source.slice(end).split(/[.!?;\n]/)[0];
-  const sentence = before + quote + after;
+  // Separate contrast clauses while keeping qualifiers attached to their own quote.
+  const boundary = /\b(?:but|however|lekin|magar)\b/i;
+  const sentence = (before.split(boundary).at(-1) ?? "") + quote + after.split(boundary)[0];
   if (item.status === "Unclear") return unclear("Needs clarification");
   if (tentative.test(sentence)) return unclear("Tentative wording");
+  if (/\b(?:not only|not sure|no longer excluded|not without|nahi pata)\b/i.test(sentence)) return unclear("Check the wording");
   if (item.status === "Excluded")
     return negative.test(quote) ? {...evidence, status:"Excluded", reason:"Exclusion quoted"} :
       unclear("Check the exclusion");

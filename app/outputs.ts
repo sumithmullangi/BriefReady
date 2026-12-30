@@ -33,7 +33,7 @@ export function questions(a:Assessment) {
   };
 }
 
-export function outputs(a:Assessment, edits:Record<number,string>, checked:number[]) {
+export function outputs(a:Assessment, edits:Record<number,string>, checked:number[], answers:import("./replies").Match[]=[]) {
   const rows=a.items.map((item,id)=>{
     const changed=!!edits[id];
     const label=changed?"You added":item.status==="Confirmed"?"Client said":
@@ -44,11 +44,12 @@ export function outputs(a:Assessment, edits:Record<number,string>, checked:numbe
     const line="["+label+"] "+text+evidence;
     const task=item.status==="Confirmed" && ["Deliverable","Feature","Responsibility"].includes(item.category);
     return {id,label,text,line,task,quote:item.quote,changed,done:checked.includes(id)};
-  });
+  }).filter(row=>row.changed || a.items[row.id].status!=="Earlier wording");
+  const answerLines=answers.map(m=>"[Client answered] "+(m.conflict??m.topic)+" · "+m.value+" · Reply “"+m.quote+"”");
   const tasks=rows.filter(row=>row.task);
-  const brief=["Project brief",a.status,"",...rows.map(row=>row.line)];
+  const brief=["Project brief",a.status,"",...answerLines,...rows.map(row=>row.line)];
   if(a.blockers.length) brief.push("","Open decisions",...a.blockers.map(b=>"- "+b));
   if(a.exclusions.length) brief.push("","Outside this quote until clarified",...a.exclusions.map(e=>"- "+e));
   const checklist=["Deliverables checklist",...tasks.map(row=>(row.done?"[x] ":"[ ] ")+row.line)];
-  return {rows,tasks,brief:brief.join("\n"),checklist:checklist.join("\n")};
+  return {rows,tasks,answerLines,brief:brief.join("\n"),checklist:checklist.join("\n")};
 }

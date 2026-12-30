@@ -94,12 +94,25 @@ const assert=require("node:assert/strict");
  await page.getByText("Analyse request").click();
  await page.getByText(/failed or timed out/).waitFor();
  assert.equal(await page.locator("aside p").textContent(),source);
+ await tab("Client reply");
+ await page.getByLabel("Fictional client reply").fill("Launch in 15 days. 50 products. Maybe UPI.");
+ const pending=page.getByRole("button",{name:"Approve",exact:true});
+ assert.equal(await pending.count(),2);
+ const before=await page.getByLabel("Readiness").innerText();
+ assert.match(before,/Possible conflict/);
+ await pending.first().click();
+ assert.doesNotMatch(await page.getByLabel("Readiness").innerText(),/Possible conflict/);
+ assert.ok(await page.getByLabel("Fictional client reply").isEditable()===false);
+ await tab("Brief");
+ await page.getByText("Copy brief").click();
+ const copiedBrief=await page.locator("textarea").inputValue();
+ assert.match(copiedBrief,/Client answered.*Launch in 15 days/);
+ assert.doesNotMatch(copiedBrief,/launch tomorrow/i);
+ await tab("Client reply");
+ await page.getByRole("button",{name:"Undo",exact:true}).click();
+ assert.equal(await page.getByLabel("Readiness").innerText(),before);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log(width,"passed"); await page.close();
  }
  } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
-
-
-
-
-
