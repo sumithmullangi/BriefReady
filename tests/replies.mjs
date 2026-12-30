@@ -25,9 +25,15 @@ assert.equal(matchReply(base,"1A, 2B",false).matches.length,0);
 for(const text of ["Maybe 50 products","Shayad UPI","UPI. Stripe.","1A. 1B.","No blog. Include a blog.","10 products. 20 products.","15 days?","No idea"]) {
   assert.equal(matchReply(base,text).matches.length,0,text);
 }
-const hindi=review("Mujhe e-commerce website chahiye. Budget ₹25,000 hai. Blog nahi chahiye. Shayad booking baad mein. 15 din mein launch karo. Photos main dunga.");
+const sample="Mujhe e-commerce website chahiye. Budget ₹25,000 hai. Blog nahi chahiye. Online payments chahiye. Shayad booking baad mein. 15 din mein launch karo. Photos main dunga.";
+const hindi=review(sample);
+assert.equal(hindi.blockers.length,7);
+assert.equal(hindi.items.filter(i=>i.status==="Confirmed").length,5);
 assert.ok(hindi.items.some(i=>i.status==="Excluded"&&i.quote==="Blog nahi chahiye"));
-assert.ok(hindi.items.some(i=>i.status==="Unclear"&&/booking/.test(i.quote)));
+const booking=hindi.items.find(i=>i.status==="Unclear"&&/booking/.test(i.quote));
+assert.equal(booking.quote,"Shayad booking baad mein");
+assert.equal(sample.slice(booking.start,booking.end),booking.quote);
+assert.doesNotMatch(outputs(hindi,{},[]).checklist,/booking|blog/i);
 assert.ok(hindi.items.some(i=>i.status==="Confirmed"&&i.quote==="15 din mein"));
 assert.ok(hindi.items.some(i=>i.status==="Confirmed"&&i.category==="Responsibility"));
 assert.equal(review("Blog chahiye. Blog nahi chahiye.").conflicts.length,1);

@@ -25,12 +25,14 @@ export function localReview(source:string) {
         ? before.match(/\b(?:need|want|include|add|enable|support|require) (?:an? )?$/i) : null;
       const tail=source.slice(match.index!+match[0].length);
       const suffix=category==="Feature" ? tail.match(/^\s+(?:(?:nahi|nahin|nhi)(?:\s+(?:chahiye|chaiye|chaahiye|hona|karna))?|mat (?:rakho|lagao)|(?:is )?not (?:needed|required)|chahiye|chaiye|chaahiye)\b/i)?.[0] : "";
-      const quote=(uncertain?.[0] ?? negative?.[0] ?? positive?.[0] ?? "")+match[0]+(suffix??"");
+      const timing=category==="Feature"
+        ? tail.slice(suffix?.length??0).match(/^[ \t]+(?:baad[ \t]+me(?:in)?|later)\b/i)?.[0] : "";
+      const quote=(uncertain?.[0] ?? negative?.[0] ?? positive?.[0] ?? "")+match[0]+(suffix??"")+(timing??"");
       const excluded=negative || /\b(nahi|nahin|nhi|mat|not)\b/i.test(suffix??"");
       if (seen.has(quote)) continue;
       seen.add(quote);
       const context=before.split(/[.!?;\n]/).at(-1) ?? "";
-      const questionable=uncertain || /\b(?:could|might|optional|consider|example|such as|like|existing|already have|if)\b/i.test(context)
+      const questionable=uncertain || timing || /\b(?:could|might|optional|consider|example|such as|like|existing|already have|if)\b/i.test(context)
         || /^[^.!?;\n]*\?/.test(source.slice(match.index!+match[0].length));
       proposals.push({category,statement:quote,quote,
         status:questionable?"Unclear":excluded?"Excluded":"Candidate"});
