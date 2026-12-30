@@ -8,6 +8,7 @@ const assert=require("node:assert/strict");
  const calls=[];
  let offline=true,project=null,stale=false;
  let writes=0,link=null;
+ const versions=[];
  const token="12345678-1234-4321-a234-123456789abc";
  await page.route("https://briefreadytest.supabase.co/**",route=>{
    const req=route.request();
@@ -28,13 +29,22 @@ const assert=require("node:assert/strict");
      }
      return route.fulfill({json:link?[link]:[]});
    }
+   if(path==="brief_versions"){
+     const params=new URL(req.url()).searchParams;
+     assert.equal(params.get("project_id"),"eq.sample");
+     assert.equal(req.method(),"GET");
+     const revision=params.get("revision");
+     return route.fulfill({json:revision?versions.find(v=>"eq."+v.revision===revision):versions});
+   }
    if(path==="briefready_projects"){
      const url=new URL(req.url());
      const method=req.method();
      assert.equal(method==="POST" || url.searchParams.get("owner_id")==="eq.test",true);
      if(method==="POST" || method==="PATCH"){
        writes++;
+       if(method==="PATCH")assert.equal(url.searchParams.get("revision"),"eq."+project.revision);
        if(stale) return route.fulfill({json:[]});
+       if(project)versions.unshift(project);
        const data=req.postDataJSON();
        assert.equal(data.owner_id,"test");
        project={id:"sample",updated_at:new Date().toISOString(),revision:1,...data};
@@ -159,6 +169,36 @@ const assert=require("node:assert/strict");
  await click("Cancel");
  await page.reload();
  await click("My projects");
+ await page.setViewportSize({width:375,height:810});
+ await click("History");
+ const history=page.getByRole("dialog",{name:"Version history"});
+ await history.getByText("Changes · v1 → v2").waitFor();
+ await history.getByText(/− .*e-commerce website/).waitFor();
+ await history.getByText("Version 1 · Approved").waitFor();
+ assert.ok(await history.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ page.once("dialog",d=>d.dismiss());
+ await click("Restore version 1");
+ assert.equal(project.revision,2);
+ page.once("dialog",d=>d.accept());
+ await click("Restore version 1");
+ await history.getByText(/Restore could not be confirmed/).waitFor();
+ assert.equal(project.revision,2);
+ stale=false;
+ page.once("dialog",d=>d.accept());
+ await click("Restore version 1");
+ await page.getByText(/Restored as version 3/).waitFor();
+ assert.equal(project.revision,3);
+ assert.equal(project.completed,1);
+ assert.equal(versions.length,2);
+ assert.equal(versions[0].completed,0);
+ await click("History");
+ await history.getByText("Changes · v2 → v3").waitFor();
+ await history.getByLabel("View version").selectOption("1");
+ await history.getByText("Changes · v1 → v3").waitFor();
+ await history.getByText("No differences in the displayed content.").waitFor();
+ assert.equal(await history.getByText("Approved · unverified reviewer").count(),1);
+ await click("Back to projects");
+ console.log("Simulated mobile revision comparison, cancel, stale protection, restore and approval retention passed");
  page.once("dialog",d=>d.accept());
  await click("Delete");
  await page.getByText(/No saved projects/).waitFor();

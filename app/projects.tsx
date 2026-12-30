@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { z } from "zod";
+import { History } from "./history";
 import { Share } from "./share";
 import { connect } from "./account";
 import { verify, type Review } from "./verify";
@@ -38,16 +39,18 @@ function restore(value:unknown):Snapshot {
 
 export function Projects({owner,open}:{owner:string;open:(project:Project)=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
+  const [notice,setNotice]=useState("");
   const [rows,setRows]=useState<Row[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function run(action:"list"|"open"|"delete",row?:Row){
     const db=connect();
     if(!db || busy) return;
-    if(action==="delete" && !window.confirm("Permanently delete “"+row?.title+"” and its saved replies?")) return;
+    if(action==="delete" && !window.confirm("Permanently delete “"+row?.title+"” and all its versions, replies and review links?")) return;
     setBusy(true);
     setError("");
     try{
+      setNotice("");
       const projects=db.from(table);
       if(!row){
         setRows([]);
@@ -76,6 +79,7 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
     <dialog ref={dialog} className="guide" aria-labelledby="projects-title">
       <div className="flex items-center justify-between"><h2 id="projects-title" className="text-xl font-semibold">My projects</h2>
         <button className="help" onClick={()=>dialog.current?.close()}>Close</button></div>
+      {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Working…</p>}
       {error && <p role="alert">{error}</p>}
       {!busy&&!error&&!rows.length && <p className="mt-4">No saved projects yet. Review a request and choose Save project.</p>}
@@ -85,6 +89,10 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
         <p className="text-sm text-slate-600">{new Date(row.updated_at).toLocaleString()}</p>
         <div className="mt-2 flex justify-between">
           <button className="example-btn" disabled={busy} onClick={()=>run("open",row)}>Open</button>
+          <History row={row} owner={owner} validate={restore} onRestore={updated=>{
+            setRows(old=>[updated,...old.filter(r=>r.id!==updated.id)]);
+            setNotice("Restored as version "+updated.revision+". Previous approvals stay on their original versions.");
+          }}/>
           <button className="text-red-800" disabled={busy} onClick={()=>run("delete",row)}>Delete</button>
         </div>
       </article>)}
@@ -139,7 +147,7 @@ export function SaveProject({owner,initial,snapshot,progress,editing,onSaved,pre
       dirty={dirty} onReply={onReply} body={saved.row.title+"\n\n"+preview}/>}
     <dialog className="guide" ref={dialog} aria-labelledby="save-title" onCancel={e=>{if(busy)e.preventDefault();}}>
       <h2 id="save-title" className="text-xl font-semibold">Save project</h2>
-      <p className="my-3">This saves your fictional request, review, edits, questions, replies and checklist to your private Supabase project list. Updating a project closes its current review link. Future changes require another save.</p>
+      <p className="my-3">This saves your fictional request, review, edits, questions, replies and checklist to your private Supabase project list. Updating keeps the previous version in private history and closes its review link. Future changes require another save.</p>
       <label>Project name<input className="my-2 w-full rounded-lg border p-3" value={title} maxLength={80} disabled={busy} onChange={e=>setTitle(e.target.value)}/></label>
       {error && <p role="alert" className="my-2 text-red-800">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">

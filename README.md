@@ -82,3 +82,13 @@ Codex added app/share.tsx, app/review/page.tsx, workspace integration, review li
 Open a saved project and select Client review. Preview the title, brief and questions, including any personal edits and quoted evidence. Creating the link stores that exact text. It omits the full project snapshot, unapproved replies and checklist state. No email is sent. Use synthetic data. The owner can refresh status, import an answer for manual matching or revoke access. Updating a project invalidates its link. Retire the inactive link before creating a replacement. Responses stay associated with their original versions until project deletion.
 
 The random link token travels in the URL fragment and a Supabase RPC request body. Anyone with the URL can read the preview and submit one response during seven days unless revoked or superseded. Do not publish links or paste them into logs. Anonymous responses are unverified feedback, unsuitable for identity verification or a contractual signature. The database checks the saved blocker count and locks the response row before recording approval. A response never changes the private project automatically. Revocation prevents future access through the link but cannot recall copies. Localhost links work on the host computer only. For remote testing create links from the deployed HTTPS site.
+
+## Version history
+
+Codex added app/history.tsx, the My projects controls, database trigger and browser tests. Apply supabase/migrations/20261230154000_versions.sql after the project and review migrations. The original project already has this migration.
+
+Each explicit update archives the previous full save in the same database transaction. A new project starts with version 1. Existing projects begin at the latest version available when history was enabled. Earlier shared texts can still be read but cannot restore a full workspace. Only the owner can read archived snapshots. Deleting a project removes its history and review records. Retaining each snapshot consumes database storage.
+
+Choose My projects → History to compare two saves. The app validates snapshots and renders their content with current matching rules. The shared copies section shows the actual text shared at the time. Restore checks the current revision and saves the selected state as a new version. This closes the old link. Approvals stay on their original versions.
+
+Tests in tests/account.cjs cover comparison, cancellation, stale updates, restoring tasks and version-specific approval display with simulated storage. A rolled-back Supabase test verified archiving, restoration and access boundaries. The developer's live Project 1 was inspected without changing it.
