@@ -21,7 +21,10 @@ export function questions(a:Assessment) {
     const choices=c.evidence.map((e,i)=>String.fromCharCode(65+i)+") “"+e.quote+"”");
     return "Which should I use for the "+c.title.toLowerCase()+"? "+choices.join(" ")+" Or something else?";
   });
-  const ask=(topic:string)=>wording.find(([pattern])=>pattern.test(topic))?.[1] ??
+  const payment=a.items.find(i=>i.statement==="Payment method" && i.status==="Unclear" && i.quote);
+  const ask=(topic:string)=>topic==="Payment method" && payment?
+    "Which payment method should we use for launch — “"+payment.quote+"” or another method?":
+    wording.find(([pattern])=>pattern.test(topic))?.[1] ??
     "Could you clarify what you need for “"+topic+"”?";
   const open=a.blockers.filter(b=>!b.startsWith("Resolve conflicting details about ") && b!=="Review unmatched quotes");
   const ordered=[...new Set([...conflicts,...open.map(ask),...a.exclusions.map(ask)])];
@@ -46,6 +49,7 @@ function taskTitle(answer:Match) {
   if (/deadline|budget|launch date|timeline/i.test(topic)) return null;
   if (/acceptance|definition of done|sign.off/i.test(topic)) return "Check acceptance criteria";
   if (/\b(no|not|without|skip|exclude|never|don['’]t|nahi|nahin|nhi|mat|maybe|perhaps|later|shayad)\b/i.test(answer.value)) return null;
+  if (/^scope and features$/i.test(topic)) return "Launch features";
   if (/product count|number of products|catalogue size/i.test(topic)) return "Product catalogue";
   if (/payment|gateway/i.test(topic)) return "Payment method";
   if (/shipping|collection|delivery method/i.test(topic)) return "Order fulfilment";

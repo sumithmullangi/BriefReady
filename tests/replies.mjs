@@ -79,3 +79,27 @@ assert.equal(new Set(finalList.tasks.map(task=>task.id)).size,9);
 const positive=matchReply(base,"2A").matches;
 assert.match(outputs(applyReply(base,positive),{},[],positive).checklist,/need a blog/);
 console.log("Approved task checks passed");
+
+const request="I need an e-commerce website.\nBudget ₹25,000.\nBlog nahi chahiye.\nMaybe add booking later.\nUPI or Stripe.\nLaunch in 15 days.\nAccepted when checkout works on mobile.";
+for(const options of ["UPI or Stripe","UPI ya Stripe","PayPal or bank transfer"]){
+ const unresolved=review(request.replace("UPI or Stripe",options));
+ assert.equal(unresolved.blockers.length,7);
+ const payments=unresolved.items.filter(i=>i.statement==="Payment method");
+ assert.equal(payments.length,1);
+ assert.equal(payments[0].status,"Unclear");
+ assert.equal(payments[0].quote,options);
+ assert.ok(questions(unresolved).message.includes(options));
+ const payment=matchReply(unresolved,options.split(" ")[0]);
+ assert.equal(payment.matches.length,1);
+ assert.equal(applyReply(unresolved,payment.matches).blockers.length,6);
+ assert.equal(matchReply(unresolved,options).matches.length,0);
+}
+const openStore=review(request);
+const decisions=matchReply(openStore,"No booking. UPI. Scope: product catalogue and mobile checkout. 5 pages. I will provide the text. 75 products. Pickup only.");
+assert.equal(decisions.matches.length,7);
+const resolved=applyReply(openStore,decisions.matches);
+assert.equal(resolved.blockers.length,0);
+assert.deepEqual(resolved.exclusions,["Hosting and domain costs"]);
+assert.doesNotMatch(outputs(resolved,{},[],decisions.matches).checklist,/booking|Stripe/i);
+assert.equal(matchReply(openStore,"Maybe booking. Scope: maybe add search.").matches.length,0);
+console.log("One payment choice, one answer, seven resolved store decisions passed");

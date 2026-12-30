@@ -77,7 +77,8 @@ export function assess(source:string, review:Review) {
   const required = new Set<number>();
   function need(label:string, topic:RegExp, settled:boolean, blocking=true) {
     if (settled) return;
-    let id=items.findIndex(i=>i.status==="Missing" && topic.test(i.statement));
+    let id=items.findIndex(i=>i.status==="Unclear" && i.statement===label);
+    if(id<0) id=items.findIndex(i=>i.status==="Missing" && topic.test(i.statement));
     if (id<0) id=items.push({statement:label,category:"Decision",status:"Missing",reason:"To be confirmed",quote:"",start:null,end:null})-1;
     if (blocking) required.add(id);
   }

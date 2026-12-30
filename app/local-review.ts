@@ -6,7 +6,7 @@ const patterns: [string,RegExp][] = [
   ["Date", /\b(?:\d+\s+din(?:on)?\s+(?:mein|me|ke andar)|kal tak|aaj tak)\b/gi],
   ["Responsibility", /\b(?:(?:product )?(?:photos|images|text|content) (?:main|mai|hum) (?:dunga|dungi|denge|bhejunga|bhejungi)|(?:main|mai|hum) (?:product )?(?:photos|images|text|content) (?:dunga|dungi|denge))\b/gi],
   ["Deliverable", /\b(?:e-?commerce (?:website|site|app|store)|shopping website|online (?:store|shop)|landing page|website|web app|mobile app|logo|brochure|poster|dashboard)\b/gi],
-  ["Feature", /\b(?:online payments?|mobile support|mobile[- ]friendly|work on mobile|responsive design|customer reviews?|blog|booking|admin panel|shopping cart|checkout|contact form|order tracking|product catalogue|UPI|Razorpay|Stripe|cash on delivery|free shipping|pickup|collection only)\b/gi],
+  ["Feature", /\b(?:online payments?|mobile support|mobile[- ]friendly|work on mobile|responsive design|customer reviews?|blog|booking|admin panel|shopping cart|checkout|contact form|order tracking|product catalogue|UPI|Razorpay|Stripe|PayPal|bank transfer|COD|cash on delivery|free shipping|pickup|collection only)\b/gi],
   ["Feature", /\b(?:\d+|one|single)[ -](?:pages?|products?|items?|SKUs?)\b/gi],
   ["Constraint", /(?:\bbudget\s*(?:is|of|:|=)?\s*(?:₹|\$|€|£|INR|Rs\.?)?\s*|[₹$€£]\s*|\bINR\s*)\d+(?:[,.]\d+)*(?:k| lakh)?\b/gi],
   ["Date", /\b(?:(?:within|in|by|deadline(?: is)?|launch(?: it)?|due)\s*:?\s*(?:\d+\s*(?:days?|weeks?|months?)|tomorrow|today|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,? \d{4})?|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: \d{4})?))\b/gi],

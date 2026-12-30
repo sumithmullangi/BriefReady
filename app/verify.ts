@@ -69,5 +69,18 @@ export function freshReview(source:string, proposals:Proposal[]) {
         question?"Question, not a commitment":"Conditional wording";
     }
   }
+  // Keep one exact span for a choice, even when extraction split the options.
+  const payment=/\b(?:upi|stripe|razorpay|paypal|cash on delivery|cod|bank transfer)(?:[ \t]+(?:or|ya)[ \t]+(?:upi|stripe|razorpay|paypal|cash on delivery|cod|bank transfer))+\b/gi;
+  for(const match of source.matchAll(payment)){
+    const start=match.index!,end=start+match[0].length;
+    const overlaps=(item:Review["items"][number])=>item.start!==null && item.end!==null && item.start<end && item.end>start;
+    if(!result.items.some(overlaps) || result.items.some(i=>overlaps(i) && i.status==="Excluded"))continue;
+    const [choice]=verify(source,[{category:"Feature",statement:"Payment method",status:"Unclear",quote:match[0]}]).items;
+    if(!choice)continue;
+    result.items=result.items.filter(i=>!(overlaps(i) && i.start!==null && i.end!==null && i.start>=start && i.end<=end) &&
+      !(i.status==="Missing" && /^(?:online )?payment (?:method|gateway|provider)$/i.test(i.statement.trim())));
+    if(!result.items.some(i=>i.statement==="Payment method" && i.quote===choice.quote))
+      result.items.push({...choice,reason:"Choose one payment method"});
+  }
   return result;
 }
