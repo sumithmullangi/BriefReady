@@ -91,7 +91,8 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
   </>;
 }
 
-export function SaveProject({owner,initial,snapshot,progress,editing}:{
+export function SaveProject({owner,initial,snapshot,progress,editing,onSaved}:{
+  onSaved:(title:string)=>void;
   owner:string;initial?:Project;snapshot:Snapshot;progress:Pick<Row,"blockers"|"completed"|"total">;editing:boolean
 }){
   const dialog=useRef<HTMLDialogElement>(null);
@@ -122,6 +123,7 @@ export function SaveProject({owner,initial,snapshot,progress,editing}:{
         return;
       }
       setSaved({row:result.data,snapshot});
+      onSaved(result.data.title);
       dialog.current?.close();
     }catch{setError("Save could not be verified. Keep this tab open and check your connection and account.");}
     finally{setBusy(false);}

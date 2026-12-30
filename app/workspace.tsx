@@ -1,6 +1,7 @@
 "use client";
 
 import { Header, Icon } from "./header";
+import { PrintBrief, downloadBrief } from "./brief-export";
 import { applyReply, currentAnswers, matchReply, type Round } from "./replies";
 import { questions, outputs, replyTaskId } from "./outputs";
 import { assess } from "./rules";
@@ -15,6 +16,7 @@ const symbols: Record<string,string> = {
 
 export default function Workspace({ source, review, notice, back, owner, initial }: Props) {
   const saved=initial?.snapshot;
+  const [projectName,setProjectName]=useState(initial?.row.title??"");
   const [expanded,setExpanded]=useState(false);
   const [selected, select] = useState<number | null>(null);
   const [edits, setEdits] = useState<Record<number,string>>(saved?.edits??{});
@@ -127,7 +129,7 @@ export default function Workspace({ source, review, notice, back, owner, initial
     window.scrollTo(0,0);
   }
   return <main className="desk">
-    <Header>{owner && <SaveProject owner={owner} initial={initial} editing={editing!==null}
+    <Header>{owner && <SaveProject onSaved={setProjectName} owner={owner} initial={initial} editing={editing!==null}
       snapshot={{version:1,source,review,notice,edits,checked,message,history,reply,approved}}
       progress={{blockers:assessment.blockers.length,total:docs.tasks.length,completed:docs.tasks.filter(t=>t.done).length}}/>}
       <button onClick={leave} className={actions}>← Back to input</button></Header>
@@ -221,6 +223,13 @@ export default function Workspace({ source, review, notice, back, owner, initial
         <button onClick={copy} disabled={!copyText.trim() || editing!==null}
           className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Copy {tab.toLowerCase()}</button>
       </div>
+      {(tab==="Brief" || tab==="Checklist") && <div className="my-3 rounded-xl bg-teal-50 p-4">
+        <div className="flex flex-wrap gap-3">
+          <button className="example-btn" disabled={editing!==null} onClick={()=>window.print()}>Print / Save PDF</button>
+          <button className={actions} disabled={editing!==null} onClick={()=>downloadBrief(projectName,docs)}>Download text</button>
+        </div>
+        <p className="mt-2 text-sm">Both exports include the current brief and checklist. For a PDF, choose Save as PDF in the print dialog.</p>
+      </div>}
       <div role="status" className="mt-2 text-sm font-medium text-teal-800">{copied}</div>
       {fallback && <label>Clipboard unavailable. Select and copy this text manually.
         <textarea autoFocus readOnly onFocus={e=>e.target.select()} className="w-full rounded-lg border p-3" rows={6} value={fallback}/>
@@ -328,5 +337,7 @@ export default function Workspace({ source, review, notice, back, owner, initial
       </section>
     </div>
     </>}
+    {(tab==="Brief" || tab==="Checklist") && <PrintBrief name={projectName} docs={docs}
+      status={assessment.status} blockers={assessment.blockers} exclusions={assessment.exclusions}/>}
   </main>;
 }
