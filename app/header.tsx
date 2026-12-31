@@ -1,5 +1,6 @@
 "use client";
 import Account from "./account";
+import AccentPicker from "./accent-picker";
 import { useRef, type ReactNode } from "react";
 
 const paths = {
@@ -26,7 +27,10 @@ export function Header({children,projects}:{children?:ReactNode;projects?:ReactN
         <path d="M14 11h14m-14 5h8m-8 7 4 4 9-9" fill="none" stroke="#fcfaf1" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>BriefReady
     </div>
-    {children ?? <div className="flex items-center gap-2 sm:gap-5"><button className="help" onClick={()=>dialog.current?.showModal()}><Icon name="help"/>How it works</button>{projects}<Account/></div>}
+    {children == null ? <div className="flex items-center gap-2 sm:gap-5">
+      <button className="help" onClick={()=>dialog.current?.showModal()}><Icon name="help"/>How it works</button>
+      {projects}<AccentPicker/><Account/>
+    </div> : <><AccentPicker/>{children}</>}
     <dialog ref={dialog} className="guide" aria-labelledby="guide-title">
       <h2 id="guide-title" className="text-2xl font-semibold">How BriefReady works</h2>
       <ol className="my-5 list-decimal space-y-4 pl-5">

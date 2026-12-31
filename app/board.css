@@ -1,0 +1,38 @@
+.output-board { min-width:0; overflow-wrap:anywhere; color:var(--ink); }
+.board-tools,.board-progress,.board-column h3,.board-card { display:flex; align-items:center; gap:12px; }
+.board-tools,.board-progress { flex-wrap:wrap; }
+.board-tools h2,.board-column h3 { font:700 22px/1.2 var(--head); letter-spacing:-.035em; margin-right:auto; }
+.board-tools button { padding:9px 13px; border:1px solid var(--rule); border-radius:10px; background:white; color:var(--action); font-weight:650; font-size:14px; }
+.board-tools button:last-child { background:var(--action); color:white; }
+.board-tools button:hover { text-decoration:underline; }
+.board-note,.board-column>p,.board-card details,.board-card small { font-size:14px; color:var(--soft); }
+.board-note { margin-top:10px; }
+.board-progress { padding:15px 18px; margin:18px 0; background:var(--tint); border-radius:12px; font-size:14px; }
+.board-progress span { margin-right:auto; }
+.board-progress progress { width:110px; height:12px; accent-color:var(--action); }
+.board-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:18px; align-items:start; }
+.board-card>button,.board-column h3 small,.board-column h3 span {flex:none;white-space:nowrap}
+@media(max-width:827px){
+  .board-columns:has(>:nth-child(3)) {grid-template-columns:100%}
+}
+.board-column { min-width:0; padding:16px; border:1px solid var(--line); background:var(--tint); border-radius:16px; }
+.board-column:nth-child(2) { background:#e3f3eb; }
+.board-column:nth-child(3) { background:#fff1d9; }
+.board-column h3 { margin-bottom:18px; font-size:21px; }
+.board-column h3 small,.board-column h3 span { font:600 14px monospace; }
+.board-column h3 span { margin-left:auto; }
+.board-card { background:white; padding:15px; margin-top:12px; border-radius:12px; box-shadow:0 2px 5px #0001; }
+.board-card:hover,.board-card:focus-within { box-shadow:0 0 0 1px var(--action); }
+.board-card input { accent-color:var(--action); }
+.board-card p { font-weight:650; margin:5px 0; line-height:1.4; }
+.board-card summary { color:var(--action); font-weight:600; cursor:pointer; }
+.board-card>div { min-width:0; }
+@media(prefers-reduced-motion:no-preference) {
+  .board-card { animation:board-enter .2s ease-out; transition:box-shadow .16s; }
+  @keyframes board-enter { from { opacity:.45; transform:translateY(4px); } }
+}
+@media(max-width:600px) {
+  .board-tools h2 { width:100%; }
+  .board-tools { gap:8px; }
+  .board-column,.board-card { padding:12px; }
+}

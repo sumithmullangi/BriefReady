@@ -1,3 +1,5 @@
+import {invalidDecision} from "./decision-values.ts";
+
 type Proposal = {
   category: string;
   statement: string;
@@ -54,10 +56,24 @@ export type Review = ReturnType<typeof verify>;
 export function freshReview(source:string, proposals:Proposal[]) {
   const result=verify(source,proposals);
   for(const item of result.items){
+    // Repeated wording still needs confirmation, but one targeted reply should resolve it.
+    if(item.status==="Unclear" && item.start===null && item.quote){
+      if(/^\d+[ -]pages?$/i.test(item.quote))item.statement="Pages and site structure";
+      if(/^[\d,]+[ -](?:products?|skus?|items?)$/i.test(item.quote))item.statement="Number of products";
+      if(item.category==="Date")item.statement="Completion deadline";
+    }
     if(item.status!=="Confirmed" || item.start===null || item.end===null)continue;
     const left=source.slice(0,item.start).split(/[!?;\n]|\.(?!\d)|\b(?:but|however|lekin|magar)\b/i).at(-1)??"";
     const right=source.slice(item.end).split(/[!?;\n]|\.(?!\d)|\b(?:but|however|lekin|magar)\b/i)[0];
     const clause=left+item.quote+right;
+    if(invalidDecision(item.quote)||(/[-−]$/.test(left)&&/^\d/.test(item.quote))){
+      item.status="Unclear";
+      item.reason="Check the date or quantity";
+      if(item.category==="Date") item.statement="Completion deadline";
+      else if(/\bpages?\b/i.test(item.quote))item.statement="Pages and site structure";
+      else if(/\b(?:products?|skus?|items?)\b/i.test(item.quote))item.statement="Number of products";
+      continue;
+    }
     const partialNumber=(/^\d/.test(item.quote)&&/\d[,.]$/.test(left)) ||
       (/\d$/.test(item.quote)&&/^[,.]\d/.test(right));
     const conditional=/\b(?:if|might|could|possibly|considering|depending on|provided that|unless|maybe|optional|shayad|shaayad|agar|ho sakta|pata nahi)\b/i.test(clause);

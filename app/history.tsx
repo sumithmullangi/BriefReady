@@ -117,7 +117,7 @@ export function History({row,owner,validate,onRestore}:Props){
 
   return <>
     <button className="example-btn" disabled={busy} onClick={()=>run("open")}>History</button>
-    <dialog className="guide wrap-anywhere" style={{width:"min(94%, 720px)"}} ref={dialog} aria-label="Version history"
+    <dialog className="guide archive-view wrap-anywhere" ref={dialog} aria-label="Version history"
       onCancel={e=>{if(busy)e.preventDefault();}}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">Version history</h2>
@@ -127,7 +127,17 @@ export function History({row,owner,validate,onRestore}:Props){
       {busy&&<p role="status">Working…</p>}
       {error&&<p role="alert" className="text-red-800">{error}</p>}
       {versions.length===1&&<p className="my-3 text-sm">This is the first full version available. Update the project to compare changes.</p>}
-      {pair.length>0&&<div className="grid gap-3 sm:grid-cols-2">
+      <div className="archive-layout">
+      <nav aria-label="Version timeline">
+        {versions.map(v=><button key={v.revision} disabled={busy} aria-pressed={pair[0]?.meta.revision===v.revision}
+          onClick={()=>run("select",0,v.revision)}>
+          <small>V{v.revision} · {new Date(v.updated_at).toLocaleDateString()}</small>
+          <strong>{v.revision===row.revision?"Current version":v.title}</strong>
+          <small>{v.blockers} blockers · {v.completed}/{v.total} tasks</small>
+        </button>)}
+      </nav>
+      <div className="min-w-0">
+      {pair.length>0&&<div className="archive-pair">
         {pair.map(({meta,sections},side)=><section key={side} className="min-w-0 rounded-xl border border-teal-900/20 p-3 text-sm">
           <label className="font-semibold">{side?"Compare with":"View version"}
             <select disabled={busy} className="my-2 block w-full rounded-lg border p-2" value={meta.revision}
@@ -159,6 +169,7 @@ export function History({row,owner,validate,onRestore}:Props){
           <p className="whitespace-pre-wrap">{r.body}</p>
         </details>)}
       </div>}
+      </div></div>
     </dialog>
   </>;
 }

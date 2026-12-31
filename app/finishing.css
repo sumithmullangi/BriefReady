@@ -1,0 +1,88 @@
+/* Common account, help, save and sharing surfaces */
+.guide:is([aria-labelledby="account-title"],[aria-labelledby="save-title"],[aria-labelledby="guide-title"],.share-window) {
+  border-top:5px solid var(--action);font:400 15px/1.55 var(--font-body),sans-serif;
+  color:var(--ink);text-align:left;overflow-wrap:anywhere;
+}
+.guide:is([aria-labelledby="account-title"],[aria-labelledby="save-title"],[aria-labelledby="guide-title"],.share-window) h2:first-child {
+  font:700 29px/1.15 var(--font-heading),sans-serif;letter-spacing:-.04em;
+}
+.guide:is([aria-labelledby="account-title"],[aria-labelledby="save-title"],[aria-labelledby="guide-title"])::before {
+  content:"BriefReady";display:block;color:var(--action);font-weight:750;letter-spacing:.07em;
+  text-transform:uppercase;font-size:12px;margin-bottom:12px;
+}
+.guide label,.client-side label {font-size:15px;font-weight:600}
+.guide input:not([type=checkbox]),.client-side textarea {
+  background:var(--paper);border:1px solid var(--rule);border-radius:12px;
+  font:400 16px/1.45 var(--font-body),sans-serif;color:var(--ink);min-width:0;
+}
+.guide input:focus,.client-side textarea:focus {background:white}
+.guide[aria-labelledby="account-title"] form button[type=button] {color:var(--action);min-height:38px;font-weight:650}
+.guide[aria-labelledby="account-title"] form button[type=button]:hover {text-decoration:underline}
+.guide[aria-labelledby="account-title"] form:has([name=email][type=email]) {gap:12px}
+.guide[aria-labelledby="account-title"] form>p {padding:14px;border-radius:12px;background:var(--paper)}
+.guide[aria-labelledby="account-title"]>.help {margin:auto}
+.guide[aria-labelledby="save-title"]>p:first-of-type {font-size:14px;color:var(--soft)}
+.guide[aria-labelledby="save-title"] .primary {flex:1 1 150px}
+.guide[aria-labelledby="guide-title"] ol {padding:0;list-style:none;counter-reset:step}
+.guide[aria-labelledby="guide-title"] li {display:flex;gap:14px;align-items:start;counter-increment:step}
+.guide[aria-labelledby="guide-title"] li:before {
+  content:counter(step,decimal-leading-zero);padding:6px 9px;border-radius:10px;
+  flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;
+  color:var(--action);background:var(--tint);font-weight:700;
+}
+.guide[aria-labelledby="guide-title"] .primary,.share-window>.primary {width:100%}
+.guide.share-window {width:min(94%,720px)}
+.share-window .link-box,.response-record,.share-preview {
+  background:var(--paper);border-radius:15px;border:1px solid var(--rule);padding:16px;margin:14px 0;
+}
+.share-window .link-box input {background:white}
+.share-preview {max-height:36svh;overflow:auto;overscroll-behavior:contain}
+.response-record {border-left:4px solid var(--action)}
+.response-record p:first-of-type,.link-box p {font-size:14px;color:var(--soft)}
+.share-window [role=status]:not(:empty),.client-page [role=status]:not(:empty),
+.guide[aria-labelledby="account-title"] [role=status]:not(:empty) {
+  padding:12px 14px;margin:14px 0 0;background:var(--tint);border-radius:10px;font-weight:600;
+}
+.guide .primary:disabled,.client-page .primary:disabled {background:color-mix(in srgb,var(--action) 60%,var(--soft))}
+.guide button:disabled,.client-page button:disabled {opacity:.7}
+.client-page {width:min(92%,1180px);margin:auto;padding-bottom:64px}
+.client-page .brand span {background:var(--action);color:white;padding:6px;border-radius:9px;font-size:20px}
+.client-page .kicker {margin:32px 0 6px;font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--action);text-transform:uppercase}
+.client-title {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.client-title h1 {font:740 clamp(32px,4vw,48px)/1.1 var(--font-heading),sans-serif;letter-spacing:-.05em}
+.client-title button {display:none;color:var(--action);font-weight:650}
+.client-grid {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(335px,1fr);gap:24px;align-items:start}
+.client-grid>.shared-copy,.client-side,.client-empty {
+  background:white;border:1px solid var(--rule);border-radius:20px;
+  padding:clamp(18px,2.4vw,32px);box-shadow:0 6px 22px #172b4706;min-width:0;
+}
+.client-side {border-top:4px solid var(--action);scroll-margin:16px;font-size:15px}
+.client-side section>p {color:var(--soft)}
+.client-side .pending-note {border-radius:12px;background:#fff3d9;color:#754406;padding:13px}
+.client-side textarea {display:block;resize:vertical}
+.answer-count {text-align:right;margin-top:-12px;color:var(--soft)}
+.approval-divider {border-top:1px solid var(--rule);padding-top:16px;font-weight:700}
+.client-side input {width:20px;height:20px;flex:none}
+.client-side h2,.shared-copy h2 {font:700 25px/1.25 var(--font-heading),sans-serif;letter-spacing:-.035em}
+.shared-copy {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.shared-copy>div {margin-top:18px}
+.shared-copy h3 {color:var(--action);font-weight:700;margin-bottom:5px}
+.shared-point {display:grid;grid-template-columns:140px minmax(0,1fr);align-items:start;gap:10px;border-top:1px solid var(--rule);padding:13px 0}
+.shared-point span {justify-self:start;font-size:13px;font-weight:650;padding:3px 9px;border-radius:8px;background:var(--tint);color:var(--action)}
+.shared-point [data-tag="Excluded"] {background:#ffe9e4;color:#983319}
+.shared-point [data-tag="To be confirmed"] {background:#fff2cb;color:#744600}
+.shared-question {padding:12px;border-left:3px solid var(--action);background:var(--paper)}
+@media(min-width:901px) and (min-height:850px){.client-side {position:sticky;top:20px;max-height:calc(100svh - 40px);overflow:auto}}
+@media(max-width:900px),(max-height:849px){.client-title button {display:block}}
+@media(max-width:900px){.client-grid {grid-template-columns:100%}}
+@media(max-width:620px){.shared-point {grid-template-columns:100%;gap:6px}.client-page .mast {min-height:64px}}
+@media(prefers-reduced-motion:no-preference){.client-grid,.response-record,.receipt {animation:surface-in .22s ease-out}}
+@keyframes surface-in {from{opacity:.3;transform:translateY(5px)}}
+@media print {
+  .client-page :is(.accent-picker,.client-title button,.client-side) {display:none}
+  .client-grid {display:block}
+  .client-grid>.shared-copy {border:0;padding:0;box-shadow:none}
+  .shared-point {break-inside:avoid}
+  .paper .paper-brand,.paper h2,.paper-line strong {color:var(--action)}
+  .paper .paper-status {border-color:var(--action)}
+}

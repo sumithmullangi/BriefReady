@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { History } from "./history";
+import "./library.css";
 import { Share } from "./share";
 import { connect } from "./account";
 import { verify, type Review } from "./verify";
@@ -41,6 +42,13 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
   const dialog=useRef<HTMLDialogElement>(null);
   const [notice,setNotice]=useState("");
   const [rows,setRows]=useState<Row[]>([]);
+  const [query,setQuery]=useState("");
+  const [filter,setFilter]=useState("All");
+  const stage=(r:Row)=>r.blockers?"Needs answers":
+    r.total>0&&r.completed===r.total?"Complete":"In progress";
+  const matches=rows.filter(r=>r.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const visible=matches.filter(r=>filter==="All"||stage(r)===filter);
+  function resetFilters(){setQuery("");setFilter("All");}
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function run(action:"list"|"open"|"delete",row?:Row){
@@ -53,6 +61,7 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
       setNotice("");
       const projects=db.from(table);
       if(!row){
+        resetFilters();
         setRows([]);
         dialog.current?.showModal();
         const result=await projects.select(summary).eq("owner_id",owner).order("updated_at",{ascending:false});
@@ -76,20 +85,32 @@ export function Projects({owner,open}:{owner:string;open:(project:Project)=>void
   }
   return <>
     <button className="example-btn" disabled={busy} onClick={()=>run("list")}>My projects</button>
-    <dialog ref={dialog} className="guide" aria-labelledby="projects-title">
+    <dialog ref={dialog} className="guide library" aria-labelledby="projects-title">
       <div className="flex items-center justify-between"><h2 id="projects-title" className="text-xl font-semibold">My projects</h2>
         <button className="help" onClick={()=>dialog.current?.close()}>Close</button></div>
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Working…</p>}
       {error && <p role="alert">{error}</p>}
       {!busy&&!error&&!rows.length && <p className="mt-4">No saved projects yet. Review a request and choose Save project.</p>}
-      {rows.map(row=><article key={row.id} className="mt-4 border-t border-slate-200 pt-4">
-        <h3 className="font-semibold wrap-anywhere">{row.title}</h3>
-        <p className="text-sm">{row.blockers} open blockers · {row.completed}/{row.total} tasks complete</p>
-        <p className="text-sm text-slate-600">{new Date(row.updated_at).toLocaleString()}</p>
-        <div className="mt-2 flex justify-between">
+      {!!rows.length&&<div className="library-tools">
+        <input type="search" aria-label="Search projects" placeholder="Search projects…" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <div>{["All","Needs answers","In progress","Complete"].map(name=>
+          <button key={name} aria-pressed={filter===name} onClick={()=>setFilter(name)}>
+            {name} · {matches.filter(r=>name==="All"||stage(r)===name).length}
+          </button>)}</div>
+        {!visible.length&&<p role="status">No matching projects. <button onClick={resetFilters}>Clear filters</button></p>}
+      </div>}
+      {visible.map(row=><article key={row.id} className="library-row">
+        <header><span aria-hidden="true">{row.title.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase()}</span>
+          <div><h3 title={row.title}>{row.title}</h3><small>Version {row.revision}</small></div></header>
+        <div><strong>{row.blockers?row.blockers+" open blocker"+(row.blockers===1?"":"s"):"Ready to quote"}</strong>
+          <small>{new Date(row.updated_at).toLocaleString()}</small></div>
+        <div>{row.completed}/{row.total} tasks complete
+          <progress aria-label={"Progress for "+row.title} value={row.completed} max={row.total||1}/></div>
+        <div className="library-actions">
           <button className="example-btn" disabled={busy} onClick={()=>run("open",row)}>Open</button>
           <History row={row} owner={owner} validate={restore} onRestore={updated=>{
+            resetFilters();
             setRows(old=>[updated,...old.filter(r=>r.id!==updated.id)]);
             setNotice("Restored as version "+updated.revision+". Previous approvals stay on their original versions.");
           }}/>
@@ -139,7 +160,7 @@ export function SaveProject({owner,initial,snapshot,progress,editing,onSaved,pre
     finally{setBusy(false);}
   }
   return <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-    <span role="status" className="wrap-anywhere">{saved? saved.row.title+(dirty?" · Unsaved changes":" · Saved"):"Unsaved"}</span>
+    <span role="status" className="save-state">{saved?<><span title={saved.row.title}>{saved.row.title}</span>{dirty?" · Unsaved changes":" · Saved"}</>:"Unsaved"}</span>
     <button disabled={editing||busy} className="example-btn" onClick={()=>{
       setError("");setTitle(saved?.row.title??"");dialog.current?.showModal();
     }}>Save project</button>

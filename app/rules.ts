@@ -20,6 +20,7 @@ function findConflicts(source:string) {
   compare("Budget",/\bbudget\s*(?:is|of|=|:)?\s*((?:₹|\$|inr|rs\.?)?\s*\d[\d,]*(?:\.\d+)?k?)/gi,
     m=>m[1].toLowerCase().replace(/[,\s]/g,"").replace(/^(₹|rs\.?|inr)/,"").replace(/k$/,"000"));
   compare("Page count",/\b(\d+)[ -]+pages?\b/gi,m=>m[1]);
+  compare("Product count",/\b(\d{1,3}(?:,\d{3})+|\d+)[ -]+(?:products?|skus?|items?)\b/gi,m=>m[1].replaceAll(",",""));
   for (const feature of ["blog","online payments?","customer reviews?","admin panel","booking"]) {
     const pattern = new RegExp("\\b(no|without|exclude|skip|don['’]t need|do not need|do not want|need|want|add|include|support|require|enable)\\s+(?:an?\\s+)?("+feature+")\\b","gi");
     const suffix="\\b(?:"+feature+")\\s+(?:(?:nahi|nahin|nhi)\\s+)?(?:chahiye|chaiye|chaahiye|(?:is )?(?:not )?(?:needed|required))\\b";
@@ -94,7 +95,7 @@ export function assess(source:string, review:Review) {
     need("Hosting and domain costs",/hosting|domain/i,/hosting|domain/i.test(confirmed+" "+items.filter(i=>i.status==="Excluded").map(i=>i.quote).join(" ")),false);
   }
   if (store) {
-    need("Number of products",/product count|number of products|catalogue size/i,/\b\d+\s+(products|items|skus)\b/i.test(confirmed));
+    need("Number of products",/product count|number of products|catalogue size/i,/\b\d+[ -]+(?:products?|items?|skus?)\b/i.test(confirmed));
     need("Shipping or collection method",/delivery method|shipping|collection/i,/\b(pickup|collection only|shiprocket|courier|digital downloads?|flat.rate shipping|free shipping)\b/i.test(confirmed) || items.some(i=>i.status==="Excluded" && /shipping/i.test(i.quote)));
     need("Payment method",/payment|gateway/i,/\b(upi|stripe|razorpay|paypal|cash on delivery|cod|bank transfer)\b/i.test(confirmed) || items.some(i=>i.status==="Excluded" && /payments?/i.test(i.quote)));
   }
@@ -102,6 +103,12 @@ export function assess(source:string, review:Review) {
   const exclusions:string[]=[];
   if (review.rejected) blockers.push("Review unmatched quotes");
   items.forEach((item,id)=>{
+    if(item.status==="Missing"&&conflicts.some(c=>
+      (c.title==="Page count"&&/^(?:pages and site structure|page count)$/i.test(item.statement))||
+      (c.title==="Product count"&&/^(?:number of products|product count)$/i.test(item.statement)))){
+      item.status="Earlier wording";
+      return;
+    }
     if (conflictIds.has(id) || !["Missing","Unclear"].includes(item.status)) return;
     const important=required.has(id) || (item.status==="Unclear" && ["Date","Feature","Constraint","Deliverable"].includes(item.category) && !/^(modern|premium|simple|asap|quickly|soon|urgent)$/i.test(item.quote)) ||
       (item.status==="Missing" && /deadline|scope|budget|acceptance|payment|shipping|page count/i.test(item.statement));

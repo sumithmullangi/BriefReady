@@ -1,10 +1,40 @@
 # BriefReady
 
+BriefReady turns a fictional client message into an editable project brief and checklist. Review quoted evidence, resolve conflicting requirements and see which decisions still block a quote.
+
+## Try the guest workflow
+
+1. Select **Try an example** and confirm the request is fictional.
+2. Choose **Use rules only** for local analysis or **Analyse request** for Gemini with local fallback.
+3. In **Review**, select a highlighted phrase to trace it to a requirement.
+4. Open **Questions** to edit the clarification message. In **Client reply**, enter full answers one per line and approve the matches you trust.
+5. Open **Brief** and **Checklist** to edit, copy, download or print the results.
+
+Guest work clears on refresh. Optional accounts support version history, private saves and single-response review links. Anyone with a review link can read the shared snapshot. Use fictional data only.
+
+## Setup and checks
+
+See [Round 2 testing notes](ROUND2-TESTS.md) for the regression suite. For Vercel, use the Next.js preset and configure the production environment before building. Keep `GEMINI_API_KEY` server-side. The optional cloud features use `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Apply the SQL migrations in order to a new Supabase project and configure its authentication URLs for your deployment.
+
 Solo hackathon project. Step 3 sends fictional examples to Gemini 3.1 Flash-Lite via a Next.js POST route. Use only a free-tier project. Set GEMINI_API_KEY in .env.local before starting the server. No automatic project saves or application request logging. Google may process and retain free-tier content.
 
 Run with Node.js 24 and npm. Use npm ci, then npm run dev. Verify with npm run check and npm run build.
 
 ## Decisions and disclosures
+
+### Sketch landing page
+
+The L1 design uses shared colours, type, buttons and dialogs in `app/globals.css`. The request form, example notebook and reduced-motion behaviour live in `app/landing.css`. Codex assisted with the design explorations, implementation, original animated chat-to-brief SVG and browser tests. No UI template or animation library was added.
+
+The accent picker saves a hex colour in browser storage under `briefready.accent`. The illustration uses the same action colour as the buttons. Reset restores cobalt and removes the saved preference. Run `node tests/accent.cjs` with Playwright and Edge against the local app on port 3120.
+
+The three variable fonts are served locally with `next/font/local`. The Latin WOFF2 files came from Fontsource packages `@fontsource-variable/dm-sans` 6.0.2, `@fontsource-variable/bricolage-grotesque` 6.0.3 and `@fontsource-variable/caveat` 6.0.2. Each font's SIL Open Font License is included in `app/fonts`.
+
+The notebook uses the same local rules, quote verification, question generation, reply matching and output functions as a real review. It reads only a fixed fictional pottery request and reply. Its approvals and ticks stay in the example. **Try an example** fills the main editor with the fictional request. The user still confirms the text is fictional and chooses an analysis mode.
+
+With the app on port 3120, run `node tests/landing.cjs` using Playwright and Edge. The test rejects external and API requests, checks five viewport widths and verifies that the example cannot resolve blockers or complete tasks in a new review.
+
+### Core workflow
 
 Next.js App Router replaces the solo proposal's Vite setup to keep React and the server-side Gemini route in one deployment. Tailwind CSS handles layout. React state holds the request while the page is open. The example is fictional.
 
@@ -61,7 +91,7 @@ Codex added account controls using @supabase/supabase-js 2.121.0. Guest analysis
 
 Google login is opt-in. Configure the Google provider in Supabase and its callback in Google Cloud before setting NEXT_PUBLIC_GOOGLE_AUTH=true. Supabase verifies the session and enforces project access in PostgreSQL. Project content is saved only on explicit confirmation. The SDK persists the login session in this browser.
 
-tests/account.cjs uses headless Edge against an isolated test build on port 3192 configured with https://briefreadytest.supabase.co and sb_publishable_mock. It intercepts fictional auth calls in Playwright. Do not point it at a live project. Simulated sign-up, reset request, password sign-in, profile and logout passed. The developer reported a successful live email signup, refresh and sign-out/sign-in test. Google login remains unverified.
+tests/account.cjs uses a fresh headless Edge session against the local build on port 3120. Playwright intercepts Supabase requests and blocks other HTTPS requests in both browser contexts. It uses fictional account data. For an isolated build, configure https://briefreadytest.supabase.co and sb_publishable_mock. Simulated sign-up, reset request, password sign-in, profile and logout passed. The developer reported a successful live email signup, refresh and sign-out/sign-in test. Google login remains unverified.
 
 ## Private projects
 

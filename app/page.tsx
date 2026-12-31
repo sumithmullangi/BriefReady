@@ -7,9 +7,27 @@ import { Header, Icon } from "./header";
 import Workspace from "./workspace";
 import { localReview } from "./local-review";
 import type { Review } from "./verify";
+import StudioSketch from "./studio-sketch";
+import { ExampleNotebook, sampleRequest } from "./example-notebook";
+import "./landing.css";
 
-const sample = "I need a modern website for my pottery studio ASAP. Show my classes and prices. I'll supply the photos. No online payments for now. Maybe add booking later.";
 const limit = 6000;
+
+// A successful HTTP response can still be incomplete. Fall back before rendering it.
+function usableReview(data:unknown, source:string):data is Review {
+  if(!data||typeof data!=="object")return false;
+  const {items,rejected}=data as Review;
+  return Number.isInteger(rejected)&&rejected>=0&&Array.isArray(items)&&items.length>0&&items.every(item=>
+    item && typeof item.statement==="string" && typeof item.category==="string" &&
+    typeof item.reason==="string" && typeof item.quote==="string" &&
+    ["Confirmed","Unclear","Missing","Excluded"].includes(item.status) &&
+    (item.start===null && item.end===null
+      ? item.status==="Missing" || item.status==="Unclear"
+      : item.start!==null && item.end!==null && Number.isInteger(item.start) && Number.isInteger(item.end) &&
+        item.start>=0 && item.end>item.start && item.end<=source.length &&
+        source.slice(item.start,item.end)===item.quote)
+  );
+}
 
 export default function Home() {
   const [request, setRequest] = useState("");
@@ -60,6 +78,7 @@ export default function Home() {
   }
 
   async function analyse() {
+    if(pending.current)return;
     const controller=new AbortController();
     pending.current=controller;
     setBusy(true);
@@ -73,7 +92,7 @@ export default function Home() {
       });
       const data = await response.json();
       if(controller.signal.aborted)return;
-      if (response.ok && Array.isArray(data?.items) && data.items.length) setDraft(data);
+      if (response.ok && usableReview(data,request)) setDraft(data);
       else useRules(response.status===429 ? "Request limit reached." :
         response.ok ? "No usable AI results." : response.status===502 && typeof data?.error==="string" ?
           data.error : "AI analysis unavailable.");
@@ -91,22 +110,23 @@ export default function Home() {
       <div className="intro-grid">
         <section className="intro">
           <p className="eyebrow">Project brief builder</p>
-          <h1>From a client message to a <em>clear brief.</em></h1>
-          <p className="lede">See what’s agreed, spot missing details and draft the questions to ask before you quote.</p>
-          <div className="example-note">
-            <div className="example-title"><Icon name="chat"/>Example request</div>
-            <p>“I need a <mark>modern</mark> website. My budget is <strong>₹25,000</strong>.”</p>
-            <div className="keys"><span>Budget confirmed</span><span>Style unclear</span><span>Deadline missing</span></div>
-          </div>
+          <h1>A clear brief,<br/> <em>line by line.
+            <svg viewBox="0 0 310 24" aria-hidden="true" fill="none">
+              <path pathLength="1" d="M4 15Q90 2 290 7Q130 6 63 18Q200 11 302 17"
+                stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </em></h1>
+          <StudioSketch/>
+          <p className="lede">Paste a client message. Verify the details, ask the right questions and build a brief with a checklist.</p>
         </section>
         <section className="sheet" aria-label="New brief">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="request" className="font-semibold text-lg">Original request</label>
             {request.length===0 ?
-              <button className="example-btn" onClick={()=>change(sample)}>Try an example</button> :
+              <button className="example-btn" onClick={()=>change(sampleRequest)}>Try an example</button> :
               <button disabled={busy} className="example-btn" onClick={()=>change("")}>Clear</button>}
           </div>
-          <div className="editor">
+          <div className="editor" data-filled={!!request.trim()}>
             <textarea id="request" aria-describedby="notice count" maxLength={limit}
               placeholder="Paste a fictional email or chat message here…"
               disabled={busy} value={request} onChange={event=>change(event.target.value)}/>
@@ -124,9 +144,10 @@ export default function Home() {
               onClick={()=>useRules("You chose local analysis. No text was sent for this review.")}
               className="secondary">Use rules only</button>
           </div>
-          <p id="notice" className="privacy"><Icon name="lock"/><span>AI analysis sends text to Google Gemini. Rules run in this tab and take over if AI fails. Never paste real client data.</span></p>
+          <p id="notice" className="privacy"><Icon name="lock"/><span>AI analysis sends text to Google Gemini. Rules run locally and take over if AI fails. Use fictional data only.</span></p>
           {busy && <p role="status" className="mt-3 text-sm">Waiting for Gemini. This can take up to a minute.</p>}
         </section>
+        <ExampleNotebook/>
       </div>
       <footer className="entry-foot">Save a project when signed in or copy your work before refreshing.</footer>
     </main>

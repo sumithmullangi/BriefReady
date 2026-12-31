@@ -1,0 +1,37 @@
+.dialogue{min-width:0;overflow-wrap:anywhere;font:15px/1.5 var(--font-body);color:var(--ink)}
+.dialogue :is(.dhead,.meter>div,.toolrow,.toolrow>div,.bottom,.blockTitle,.response,.ticks){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dialogue h1,.dialogue h2,.dialogue h3{font:700 21px/1.18 var(--head);letter-spacing:-.035em;margin:0}
+.dialogue h1{font-size:40px;margin-top:5px}.dialogue h3{font-size:18px;letter-spacing:-.015em}
+.dialogue :is(small,.blockTitle span,.toolrow p,.meter span){color:var(--soft);font-size:14px}
+.dialogue .meter{width:255px}.dialogue .ticks{gap:4px;margin-top:9px}.ticks i{height:7px;background:#ecd8b6;border-radius:3px;flex:1}.ticks i[data-lit=true]{background:#168061}
+.dialogue .toolrow{margin:24px 0 18px;min-height:42px}.dialogue p{margin:0}.dialogue button,.dialogue summary{cursor:pointer;color:var(--action);font-weight:650;font-size:14px}
+.dialogue :is(.action,.light,.goNext,.approve,.undo){display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;background:var(--action);color:white;border-radius:10px;white-space:normal}
+.dialogue .light{background:white;color:var(--ink);border:1px solid var(--line)}.dialogue .goNext{background:var(--ink)}.dialogue .undo{color:#10674b;background:#daf2e7}
+.dialogue button:hover{filter:brightness(.9);text-decoration:underline}.dialogue button:disabled{opacity:.45;cursor:default}
+.dialogue .pair{display:grid;grid-template-columns:1.36fr 1fr;gap:20px;align-items:start}.dialogue .pair:has(.raw),.dialogue .focus{grid-template-columns:1fr 1.42fr}
+.dialogue .block,.moreq,.miss{min-width:0;background:white;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 5px 16px #24222604}
+.dialogue .blockTitle{padding-bottom:17px}.dialogue textarea{display:block;width:100%;height:395px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;font:inherit;line-height:1.7;resize:vertical}
+.dialogue .bottom{margin-top:16px}.dialogue :is(.topics,.index) button{display:flex;width:100%;align-items:center;gap:12px;padding:12px 6px;border-top:1px solid var(--line);text-align:left;color:var(--ink)}
+.dialogue :is(.topics,.index) button span{font:600 13px monospace;color:var(--action)}
+.dialogue :is(.topics,.index) button:is(:hover,[aria-pressed=true]){background:var(--tint);color:var(--action)}
+.dialogue .topics small{margin-left:auto;color:#935007;background:#fff3d8;padding:2px 7px;border-radius:6px;font-size:12px}
+.dialogue .response{padding:13px 6px;border-top:1px solid var(--line)}.dialogue .response[data-done=true]{background:#f0faf6}.dialogue .response[data-done=true] small:before{content:'✓ ';color:green}
+.moreq,.miss,.finish{margin-top:18px}.miss,.style-b .raw,.dialogue .raw,.moreq{margin-bottom:16px}.miss{background:#fff4d8}.dialogue .focusCard{padding:30px;position:sticky;top:125px;border-top:4px solid var(--action)}.focusCard .blockTitle b{color:var(--action)}
+.dialogue .focusCard h2,.quotation{font:600 clamp(23px,2.2vw,34px)/1.26 var(--head);letter-spacing:-.035em;margin:45px 0}.focusCard .bottom{padding-top:20px;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:no-preference){.dialogue .block,.quotation{animation:appearQ .23s ease-out}.ticks i,.dialogue button{transition:background .18s,filter .18s}@keyframes appearQ{from{opacity:.4;transform:translateY(5px)}}}
+@media(max-width:870px){.dialogue .pair.pair{grid-template-columns:100%}.dialogue .toolrow,.dialogue .dhead{align-items:start;flex-direction:column}.dialogue .toolrow>div{flex-wrap:wrap;justify-content:start}.dialogue .index{max-height:175px;overflow:auto}.dialogue .block{padding:15px}.dialogue textarea{height:250px}.dialogue .meter{width:100%}.dialogue .blockTitle{flex-wrap:wrap}.dialogue h1{font-size:32px}.dialogue .focusCard{position:static}.dialogue .bottom{flex-wrap:wrap}}
+.dialogue .raw textarea{height:160px}.dialogue .focusCard{top:24px}.dialogue .index button[aria-pressed=true]{border-left:3px solid var(--action)}.dialogue .toolrow>div{flex-wrap:wrap}.dialogue textarea:focus{outline:2px solid var(--action)}
+.dialogue :is(.blockTitle,.bottom,.response,.toolrow){flex-wrap:wrap}
+.dialogue .response>div{flex:1 1 165px;min-width:0}
+.dialogue :is(.approve,.undo,.index button span,.topics button span,.topics button small,.focusCard b){flex:none;white-space:nowrap}
+.dialogue .focusCard{min-width:0}
+.dialogue :is(.toolrow,.bottom) button{overflow-wrap:normal}
+.dialogue .blockTitle>span{max-width:100%}
+@media(max-width:870px){
+ .dialogue .focusCard{grid-row:1}
+ .dialogue .quotation{margin:20px 0}
+ .dialogue .toolrow{margin:6px 0 16px}
+ .dialogue .toolrow>div{width:100%}
+ .dialogue .toolrow>div button{flex:1 1 auto}
+}
+.dialogue>p{margin-bottom:16px}

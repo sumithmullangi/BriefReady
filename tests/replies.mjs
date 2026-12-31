@@ -5,6 +5,47 @@ import {matchReply,applyReply,currentAnswers} from "../app/replies.ts";
 import {outputs,questions} from "../app/outputs.ts";
 
 const review=text=>assess(text,localReview(text));
+// A follow-up reference to the launch is not a second deliverable.
+const shopRequest = `Hey! I need a modern e-commerce website for my clothing brand.
+
+My budget is ₹35,000. I need mobile responsiveness, online payments, a product catalogue and a contact form.
+
+I'll provide the product photos. I don't need a blog.
+
+Maybe we can add customer reviews later.
+
+I want the website launched within 20 days. Actually, launch tomorrow.
+
+I need a booking feature. No booking feature.
+
+Make it look premium and professional.`;
+const shopReply = `Launch in 20 days.
+No booking feature.
+No customer reviews.
+75 products.
+5 pages.
+I will provide the text.
+UPI.
+Pickup only.
+Accepted when checkout works on mobile.
+I will pay for hosting and domain separately.`;
+const shopBase = review(shopRequest);
+const shopResult = matchReply(shopBase, shopReply);
+const shopFinal = applyReply(shopBase, shopResult.matches);
+console.log("Shop review",shopBase.blockers.length,shopResult.unmatched,shopFinal.blockers,shopFinal.exclusions);
+assert.equal(shopBase.blockers.length,9);
+assert.equal(shopResult.matches.length,10);
+assert.deepEqual(shopResult.unmatched,[]);
+assert.deepEqual(shopFinal.blockers,[]);
+assert.deepEqual(shopFinal.exclusions,["modern","premium"]);
+assert.equal(shopFinal.status,"Ready to quote with stated exclusions");
+assert(shopBase.items.some(i=>i.status==="Confirmed" && i.quote==="mobile responsiveness"));
+assert(shopResult.matches.every(m=>shopReply.includes(m.quote)));
+const shopDocs = outputs(shopFinal,{},[],shopResult.matches);
+assert(!shopDocs.tasks.some(t=>/booking|reviews|hosting/i.test(t.text)));
+assert.match(shopDocs.brief,/No customer reviews/);
+assert.equal(matchReply(shopBase,"Maybe add booking feature. No customer reviews?").matches.length,0);
+assert.equal(matchReply(shopBase,"No customer reviews. Include customer reviews.").matches.length,0);
 const original="I need a modern e-commerce website for my clothing brand. My budget is ₹25,000. I need online payments and mobile support. Launch in 15 days. Actually, launch tomorrow. I need a blog. No blog. I'll provide product photos.";
 const base=review(original);
 const reply="Launch in 15 days. No blog. 50 products. UPI. Pickup only.";

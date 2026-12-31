@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 import {connect} from "../account";
+import AccentPicker from "../accent-picker";
+import {SharedBrief} from "../shared-brief";
 
 type Review={body:string;revision:number;blockers:number;answered:boolean};
 async function request(key:string,d:"approve"|"clarify"|null,f:string|null){
@@ -42,27 +44,46 @@ export default function ClientReview(){
     }catch{setNote("Unable to confirm delivery. Check your connection before retrying.");}
     finally{setBusy(false);}
   }
-  return <main className="mx-auto max-w-3xl px-5 py-10">
-    <p className="font-semibold text-teal-800">BriefReady · Client review</p>
+  return <main className="client-page">
+    <header className="mast">
+      <div className="brand"><span aria-hidden="true">✓</span>BriefReady</div>
+      <AccentPicker/>
+    </header>
+    <p className="kicker">Client review</p>
     {review && <>
-      <h1 className="mt-4 mb-5 text-3xl font-semibold">Review version {review.revision}</h1>
-      <section className="panel whitespace-pre-wrap wrap-anywhere leading-7">{review.body}</section>
-      {review.answered?<p className="mt-5 font-semibold">This version has received a response.</p>:
-      <section className="panel mt-5 grid gap-4">
+      <div className="client-title">
+        <h1>Review version {review.revision}</h1>
+        {!review.answered&&<button type="button" onClick={()=>{
+          const response=document.getElementById("respond");
+          response?.focus({preventScroll:true});
+          response?.scrollIntoView({block:"start"});
+        }}>Your response ↓</button>}
+      </div>
+      <div className="client-grid">
+      <SharedBrief body={review.body}/>
+      <div className="client-side" id="respond" tabIndex={-1}>
+      {review.answered?<div className="receipt"><h2>Response received</h2><p>This version has received a response.</p></div>:
+      <section className="grid gap-4">
         <h2 className="text-xl font-semibold">Your response</h2>
         <p>One response per link. Only the project owner can read your message. Use fictional details only.</p>
-        {review.blockers>0 && <p>Approval is unavailable until the owner resolves all open blockers.</p>}
+        {review.blockers>0 && <p className="pending-note">{review.blockers} open {review.blockers===1?"decision":"decisions"}. Approval is unavailable until the owner resolves all open blockers.</p>}
         <label>Answers or changes
           <textarea className="mt-2 w-full rounded-xl border p-3" rows={5} disabled={busy} maxLength={3000}
             placeholder="Write full answers, one per line." value={text} onChange={e=>{setText(e.target.value);setAgree(false);}}/>
         </label>
-        <button className="primary" disabled={busy||!text.trim()} onClick={()=>send("clarify")}>Send clarification</button>
+        <small className="answer-count">{text.length.toLocaleString()} / 3,000</small>
+        <button className={review.blockers||text.trim()?"primary":"secondary"} disabled={busy||!text.trim()} onClick={()=>send("clarify")}>Send clarification</button>
         {review.blockers===0 && <>
+          <div className="approval-divider">{text.trim()?"Clear your message to approve instead":"Or approve this version"}</div>
           <label className="flex gap-2"><input type="checkbox" checked={agree} disabled={busy||!!text.trim()} onChange={e=>setAgree(e.target.checked)}/>I approve this version including its stated exclusions.</label>
           <button className="primary" disabled={busy||!agree||!!text.trim()} onClick={()=>send("approve")}>Approve brief</button>
         </>}
       </section>}
+      <p role="status">{busy?"Sending…":note}</p>
+      </div></div>
     </>}
-    <p className="mt-4 font-medium" role="status">{busy?"Sending…":note}</p>
+    {!review&&<div className="client-empty"><p role="status">{note}</p>
+      {note.startsWith("Could not")&&<button className="example-btn" onClick={()=>window.location.reload()}>Try again</button>}
+    </div>}
   </main>;
 }

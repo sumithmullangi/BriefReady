@@ -1,6 +1,7 @@
 "use client";
 import { useRef,useState } from "react";
 import { connect } from "./account";
+import {SharedBrief} from "./shared-brief";
 
 type Link={token:string;revision:number;expires_at:string;revoked:boolean;decision:"approve"|"clarify"|null;feedback:string|null;responded_at:string|null};
 type Props={id:string;revision:number;body:string;dirty:boolean;onReply:(text:string)=>boolean};
@@ -47,13 +48,13 @@ export function Share({id,revision,body,dirty,onReply}:Props){
   }
   return <>
     <button className="example-btn" disabled={busy} onClick={()=>sync("list")}>Client review</button>
-    <dialog ref={dialog} className="guide text-left font-normal" aria-labelledby="sharing">
+    <dialog ref={dialog} className="guide share-window text-left font-normal" aria-labelledby="sharing">
       <div className="flex justify-between gap-2"><h2 className="text-xl font-semibold" id="sharing">Client review</h2>
         <button className="help" onClick={()=>dialog.current?.close()}>Close</button></div>
       <p className="my-3">Anyone with the link can read this version and respond once without signing in. Their identity is unverified. Links expire in 7 days or when you update the project.</p>
       {/^https?:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(origin)&&<p className="mb-3 rounded-lg bg-amber-50 p-3 text-amber-950">Local preview only. Test in another browser on this computer. External clients need a deployed site.</p>}
       <button className="help" disabled={busy} onClick={()=>sync("list")}>Refresh status</button>
-      {ready && existing && <div className="my-3 grid gap-3">
+      {ready && existing && <div className="link-box my-3 grid gap-3">
         <strong>Version {existing.revision} · {!active?"Link inactive":existing.decision?"Response received":"Waiting for response"}</strong>
         {active && <>
           <p>Expires {new Date(existing.expires_at).toLocaleString()}</p>
@@ -64,12 +65,12 @@ export function Share({id,revision,body,dirty,onReply}:Props){
       </div>}
       {ready && !existing && (dirty?<p className="my-3">Save your changes before sharing.</p>:<>
         <h3 className="mt-4 font-semibold">What the client will see · Version {revision}</h3>
-        <div className="my-3 max-h-64 overflow-y-auto rounded-lg bg-slate-50 p-3 whitespace-pre-wrap wrap-anywhere">{body}</div>
+        <div className="share-preview" tabIndex={0} role="region" aria-label="Shared brief preview"><SharedBrief body={body}/></div>
         <button className="primary" disabled={body.length>100000} onClick={()=>sync("create")}>Create review link</button>
         {body.length>100000 && <p>Shorten this brief to 100,000 characters before sharing.</p>}
       </>)}
       <p role="status" className="my-2">{busy?"Checking…":note}</p>
-      {ready && links.filter(l=>l.decision).map(l=><div key={l.token} className="mt-3 border-t border-slate-200 pt-3">
+      {ready && links.filter(l=>l.decision).map(l=><div key={l.token} className="response-record">
         <h3 className="font-semibold">Version {l.revision} · {l.decision==="approve"?"Approved":"Clarification received"}</h3>
         <p>Unverified reviewer · {l.responded_at && new Date(l.responded_at).toLocaleString()}</p>
         {l.feedback && <>
