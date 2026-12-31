@@ -94,6 +94,7 @@ export default function Home() {
       if(controller.signal.aborted)return;
       if (response.ok && usableReview(data,request)) setDraft(data);
       else useRules(response.status===429 ? "Request limit reached." :
+        response.status===503 ? "AI is temporarily unavailable. You can continue with this local review." :
         response.ok ? "No usable AI results." : response.status===502 && typeof data?.error==="string" ?
           data.error : "AI analysis unavailable.");
     } catch {

@@ -88,3 +88,17 @@ assert.equal(paymentItems.length,1);
 assert.equal(paymentItems[0].quote,"UPI or Stripe");
 assert.equal(paymentItems[0].status,"Unclear");
 console.log("Payment alternatives deduplicated even with a model-generated missing decision");
+
+for (const [retryAfter, recover, expectedCalls] of [["0",true,2],["0",false,2],["60",false,1]]) {
+  time += 6000;
+  let calls = 0;
+  global.fetch = async () => {
+    calls++;
+    if (calls===1 || !recover) return new Response(null,{status:503,headers:{"Retry-After":retryAfter}});
+    const text=JSON.stringify({items:[item]});
+    return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text}]}}]});
+  };
+  const result=await call();
+  assert.equal(result.status,recover?200:503);
+  assert.equal(calls,expectedCalls);
+}

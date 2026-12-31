@@ -77,10 +77,10 @@ export async function POST(request: Request) {
   if (Date.now() < nextCall) return reply({error: "Wait a few seconds before retrying."}, 429);
   nextCall = Date.now() + 5000;
 
-  const signal = AbortSignal.timeout(60000);
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(60000)]);
   let received=false;
   try {
-    const result = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
+    const generate = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
       method: "POST", cache: "no-store", signal,
       headers: {"Content-Type": "application/json", "x-goog-api-key": key},
       body: JSON.stringify({
@@ -93,6 +93,20 @@ export async function POST(request: Request) {
         },
       }),
     });
+    let result = await generate();
+    if (result.status === 503) {
+      const retry = result.headers.get("retry-after");
+      const delay = retry === null ? 1000 + Math.random()*500 :
+        /^\d+$/.test(retry) ? Number(retry)*1000 : Date.parse(retry)-Date.now();
+      await result.body?.cancel();
+      if (delay <= 4000) {
+        await new Promise(resolve=>setTimeout(resolve,Math.max(500,delay)));
+        signal.throwIfAborted();
+        result = await generate();
+      }
+      if (result.status === 503)
+        return reply({error:"Gemini is temporarily unavailable."},503);
+    }
     received=true;
     if (result.status === 429) return reply({error: "Gemini quota reached. Try again later."}, 429);
     if (!result.ok) {

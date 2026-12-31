@@ -442,7 +442,7 @@ const discussion=<section className="dialogue">
     </div>
     </>}
     </div></div>
-    {(tab==="Brief" || tab==="Checklist") && <PrintBrief name={projectName} docs={docs}
+    {(tab==="Brief" || tab==="Checklist") && <PrintBrief name={projectName} docs={docs} answers={answers}
       status={assessment.status} blockers={assessment.blockers} exclusions={assessment.exclusions}/>}
   </main>;
 }
