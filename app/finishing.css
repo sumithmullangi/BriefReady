@@ -1,3 +1,10 @@
+.guide .account-close {
+  position:absolute;top:8px;right:10px;width:44px;height:44px;
+  display:grid;place-items:center;border-radius:50%;color:var(--action);
+  background:var(--tint);font:26px/1 Arial,sans-serif;cursor:pointer;
+}
+.guide .account-close:hover {background:var(--action);color:white}
+.guide .account-close:focus-visible {outline:2px solid var(--action);outline-offset:2px}
 /* Common account, help, save and sharing surfaces */
 .guide:is([aria-labelledby="account-title"],[aria-labelledby="save-title"],[aria-labelledby="guide-title"],.share-window) {
   border-top:5px solid var(--action);font:400 15px/1.55 var(--font-body),sans-serif;

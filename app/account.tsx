@@ -94,8 +94,10 @@ export default function Account(){
     <button className="example-btn shrink-0" onClick={()=>{show(user?"profile":"login");dialog.current?.showModal();}}>
       {user?"Profile":"Sign in"}
     </button>
-    <dialog ref={dialog} aria-labelledby="account-title" className="guide" onClose={()=>{dialog.current?.querySelector("form")?.reset();setInfo("");}}>
+    <dialog ref={dialog} aria-labelledby="account-title" className="guide" closedby="any" onClose={()=>{dialog.current?.querySelector("form")?.reset();setInfo("");}}>
       <h2 id="account-title" className="text-2xl font-semibold">{titles[mode]}</h2>
+      <button type="button" className="account-close" aria-label="Close account dialog"
+        onClick={()=>dialog.current?.close()}>×</button>
       <p className="my-3 text-sm text-slate-600">Saving is optional. Unsaved changes clear on refresh.</p>
       {!ready ? <p role="status">Sign-in is awaiting project setup. You can use all brief tools as a guest.</p> :
       <form key={mode} className="grid gap-4" onSubmit={submit}>
