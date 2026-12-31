@@ -19,6 +19,9 @@ async function run(browser, width) {
   const open = () => button("Accent color").click();
   const hex = page.getByLabel("Hex color");
   const color = () => page.evaluate(()=>document.documentElement.dataset.accent);
+  assert.equal(await color(),"#E35352");
+  await page.reload({waitUntil:"networkidle"});
+  assert.equal(await color(),"#E35352");
   const input = page.getByLabel("Original request");
   await button("Try an example").click();
   const original = await input.inputValue();
@@ -58,8 +61,8 @@ async function run(browser, width) {
   if(process.env.BRIEF_PREVIEW) await page.screenshot({path:join(process.env.BRIEF_PREVIEW,"combined-real-"+width+".png")});
   await open();
   await button("Reset").click();
-  assert.equal(await hex.inputValue(),"#1F54C4");
-  assert.equal(await color(),undefined);
+  assert.equal(await hex.inputValue(),"#E35352");
+  assert.equal(await color(),"#E35352");
   assert.equal(await page.evaluate(()=>localStorage.getItem("briefready.accent")),null);
   // The open menu covers the page heading on phones. Tap outside its edge.
   await page.mouse.click(4, 4);

@@ -3,11 +3,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import "./accent.css";
 
-const standard = "#1F54C4";
+import { standard, actionShade } from "./accent";
 const key = "briefready.accent";
 const presets = {
-  Coral: "#E35352", Grove: "#08634F", Rose: "#D91E72", Berry: "#B91656", Iris: "#7739CE",
-  Indigo: "#4F46E5", Cobalt: standard, Teal: "#0B9186", Amber: "#DB7900", Slate: "#475569",
+  Coral: standard, Grove: "#08634F", Rose: "#D91E72", Berry: "#B91656", Iris: "#7739CE",
+  Indigo: "#4F46E5", Cobalt: "#1F54C4", Teal: "#0B9186", Amber: "#DB7900", Slate: "#475569",
 };
 
 function parseColor(input: string) {
@@ -15,31 +15,11 @@ function parseColor(input: string) {
   return /^[a-f\d]{6}$/i.test(digits) ? "#" + digits.toUpperCase() : null;
 }
 
-// Preserve the chosen swatch. Darken only the action shade for white labels and pale surfaces.
-function actionShade(hex: string) {
-  let rgb = [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16));
-  function luminance() {
-    const [r, g, b] = rgb.map(channel => {
-      const v = channel / 255;
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  }
-  while (luminance() > 0.13) rgb = rgb.map(value => Math.floor(value * 0.94));
-  return "#" + rgb.map(value => value.toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-
 function applyColor(color: string) {
   const root = document.documentElement;
-  if (color === standard) {
-    delete root.dataset.accent;
-    root.style.removeProperty("--chosen");
-    root.style.removeProperty("--action");
-  } else {
-    root.dataset.accent = color;
-    root.style.setProperty("--chosen", color);
-    root.style.setProperty("--action", actionShade(color));
-  }
+  root.dataset.accent = color;
+  root.style.setProperty("--chosen", color);
+  root.style.setProperty("--action", actionShade(color));
 }
 
 export default function AccentPicker() {

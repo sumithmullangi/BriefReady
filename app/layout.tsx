@@ -1,7 +1,8 @@
 import "./globals.css";
 import "./finishing.css";
 import localFont from "next/font/local";
-import type { ReactNode } from "react";
+import { standard, actionShade } from "./accent";
+import type { CSSProperties, ReactNode } from "react";
 
 const body = localFont({
   src: "./fonts/dm-sans.woff2",
@@ -28,7 +29,9 @@ export const metadata = {
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${heading.variable} ${note.variable}`}>
+    <html lang="en" data-accent={standard}
+      style={{"--chosen":standard,"--action":actionShade(standard)} as CSSProperties}
+      className={`${body.variable} ${heading.variable} ${note.variable}`}>
       <body>{children}</body>
     </html>
   );
